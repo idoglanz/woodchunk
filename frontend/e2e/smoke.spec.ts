@@ -301,6 +301,8 @@ test("sketch to parts: slats repeated with even gaps, cut as parts that follow t
   await page.getByLabel("Search catalog").press("Enter");
   await page.getByRole("button", { name: "Add 8 parts" }).click();
   await page.keyboard.press("Escape");
+  // Each rectangle is one part: nothing left to make (their other sides are covered).
+  await expect(page.getByRole("region", { name: "Parts" })).toContainText("Every line is a part.");
 
   // Shorter slats in the sketch: the parts follow.
   await page.getByRole("button", { name: /^Line 6 length:/ }).click();

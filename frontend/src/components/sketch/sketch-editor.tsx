@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
 import { useEditor } from "@/lib/editor";
 import { sectionOf } from "@/lib/frame/parts";
 import { useMediaQuery } from "@/lib/focus";
-import { acting, addDimension, addRelation, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
+import { acting, addDimension, addRelation, connected, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
 import { useCatalog, useItemMap } from "@/lib/queries";
 import { lastBeamItem, nextJoint, pruneJoints, setBeams, setJoint, solveBeams, type BeamJoint, type BeamResult } from "@/lib/sketch/beams";
 import { partLabels, partLines, syncParts } from "@/lib/sketch/parts";
@@ -509,7 +509,7 @@ function Fold({ title, count, open, onToggle, warn, divider, children }: {
       <h2>
         <button type="button" aria-expanded={open} onClick={onToggle}
           className="-mx-1 flex w-[calc(100%+8px)] items-center gap-1.5 rounded-lg px-1 py-0.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
-          <ChevronRight size={14} className={cn("transition-transform rtl:-scale-x-100", open && "rotate-90 rtl:scale-x-100")} />
+          <ChevronRight size={14} className={cn("transition-transform rtl:-scale-x-100", open && "rotate-90")} />
           {title}
           {count ? <span className={cn("tnum ms-auto text-[12px] font-medium", warn ? "text-kerf" : "text-ink-3")}>{count}</span> : null}
         </button>
@@ -529,10 +529,16 @@ function PartsSection({ sk, labels, canDraw, onMake }: {
   const t = useTranslations("sketch.editor");
   const { id: projectId } = useProjectCtx();
   const drawn = sk.shapes.filter((s) => s.kind === "line" && !s.construction).map((s) => s.id);
-  if (!drawn.length) return null;
   const done = drawn.filter((l) => labels.has(l));
+  // A plain rectangle is one part cut to one of its sides: the other three are covered by it.
+  const covered = new Set(done);
+  for (const l of done) {
+    const loop = connected(sk, l);
+    if (loop.length === 4 && partLines(sk, loop).length === 1) loop.forEach((x) => covered.add(x));
+  }
   const chips = new Map(done.map((l) => [labels.get(l)!.label, labels.get(l)!.letter]));
-  const pieces = partLines(sk, drawn.filter((l) => !labels.has(l)));
+  const pieces = partLines(sk, drawn.filter((l) => !covered.has(l)));
+  if (!drawn.length || (!canDraw && !done.length)) return null;
   return (
     <section aria-label={t("parts")} className="flex flex-col gap-2 border-b border-line px-4 py-3">
       <div className="flex items-center gap-2">
@@ -544,7 +550,7 @@ function PartsSection({ sk, labels, canDraw, onMake }: {
           {[...chips].map(([label, letter]) => <AsmChip key={label} letter={letter}>{label}</AsmChip>)}
         </p>
       ) : null}
-      <p className="text-[13px] text-ink-2">{!done.length ? t("partsNone") : pieces.length ? t("partsSome", { n: done.length, total: drawn.length }) : t("partsAll")}</p>
+      <p className="text-[13px] text-ink-2">{!done.length ? t("partsNone") : pieces.length ? t("partsSome", { n: covered.size, total: drawn.length }) : t("partsAll")}</p>
       {canDraw && pieces.length ? (
         <Button size="sm" variant={done.length ? "secondary" : "primary"} icon={<Hammer size={14} />} className="self-start" onClick={() => onMake(pieces)}>
           {t("makeFromSketch", { n: pieces.length })}

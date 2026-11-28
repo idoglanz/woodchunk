@@ -36,7 +36,9 @@ export function MakeParts({ sk, lines, boards, open, onOpenChange }: {
   const t = useTranslations("sketch");
   const names = useMemo(() => itemNames(sk, t), [sk, t]);
   const linked = useMemo(() => (content ? partLabels(content, sk.id) : new Map()), [content, sk.id]);
-  const fresh = lines.filter((l) => !linked.has(l));
+  // A beam whose material isn't known can't be cut as a board yet: left out until it is.
+  const unknownBeam = (l: string) => { const s = sk.shapes.find((x) => x.id === l); return s?.kind === "line" && !!s.beam && !boards.has(l); };
+  const fresh = lines.filter((l) => !linked.has(l) && !unknownBeam(l));
   // Beams bring their material; the picker is for the plain lines.
   const plain = fresh.filter((l) => !boards.has(l));
   const assemblies = (content?.assemblies ?? []).filter((a) => !a.frame); // a frame's parts come from the frame
@@ -86,6 +88,7 @@ export function MakeParts({ sk, lines, boards, open, onOpenChange }: {
               {names.get(l)} · <Ltr>{fmtLength(boards.get(l)?.lp ?? lineLength(sk, l) ?? 0, units)}</Ltr>
               {boards.get(l)?.ends.some((e) => e.miter) ? <span className="text-ink-3"> · {boards.get(l)!.ends.map((e) => `${e.miter}°`).join("/")}</span> : null}
               {linked.has(l) ? <span className="text-ink-3"> · {t("makeParts.already", { label: linked.get(l)!.label })}</span> : null}
+              {unknownBeam(l) ? <span className="text-warn"> · {t("makeParts.unknownBeam")}</span> : null}
             </li>
           ))}
         </ul>

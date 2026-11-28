@@ -251,6 +251,11 @@ function PartRow({ a, p, label, items, byId, problem }: {
   const t = useTranslations("project.design");
   const tf = useTranslations("frame");
   const angled = p.cuts.some((e) => e.miter || e.bevel);
+  // Cut to a sketch beam: its material is the beam's, changed in the sketch (like its length).
+  const fromBeam = useEditor((s) => {
+    const line = p.sketch ? s.content?.sketches.find((x) => x.id === p.sketch!.sketch_id)?.shapes.find((y) => y.id === p.sketch!.shape_id) : undefined;
+    return line?.kind === "line" && !!line.beam && !line.construction;
+  });
   const sketchName = (sid: string) => useEditor.getState().content?.sketches.find((x) => x.id === sid)?.name ?? t("aSketch");
   // A link to a line that's gone (someone deleted it meanwhile): the length is editable again.
   const linkedLine = (link: NonNullable<Part["sketch"]>) => {
@@ -294,8 +299,14 @@ function PartRow({ a, p, label, items, byId, problem }: {
           onClick={() => edit((d) => { const x = d.assemblies.find((y) => y.id === a.id); if (x) x.parts = x.parts.filter((y) => y.id !== p.id); })}><X size={16} /></IconButton> : null}
       </div>
       <div className="min-w-0 [grid-area:mat]">
-        <ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled={readOnly}
-          onChange={(id) => { if (!id) return; rememberMaterial(id); upd((x) => { x.item_id = id; const it = byId.get(id); if (it?.kind !== "sheet") { x.width_mm = null; x.grain_locked = false; } }); }} />
+        {fromBeam ? (
+          <Tip content={t("materialFromBeam", { sketch: sketchName(p.sketch!.sketch_id) })}>
+            <span className="block"><ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled onChange={() => {}} /></span>
+          </Tip>
+        ) : (
+          <ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled={readOnly}
+            onChange={(id) => { if (!id) return; rememberMaterial(id); upd((x) => { x.item_id = id; const it = byId.get(id); if (it?.kind !== "sheet") { x.width_mm = null; x.grain_locked = false; } }); }} />
+        )}
       </div>
       <div className={cn(NUMS, "[grid-area:nums]")}>
         <QtyInput ariaLabel={t("qtyOf", { label })} value={p.qty} disabled={readOnly} onChange={(n) => upd((x) => { x.qty = n; }, `qty-${p.id}`)} />

@@ -235,7 +235,8 @@
     "chooseHardware": "Choose or type hardware",
     "hardwareQty": "Hardware quantity",
     "priceEach": "Price each",
-    "removeHardware": "Remove hardware"
+    "removeHardware": "Remove hardware",
+    "materialFromBeam": "A beam in {sketch}: change its material there"
   },
   "picker": {
     "noGrain": "no grain",

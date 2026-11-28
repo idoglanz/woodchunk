@@ -173,9 +173,9 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
     if (lines.every((l) => l.beam)) { editSketch((d) => setBeams(d, lines.map((l) => l.id), null)); return; }
     const item = lastBeamItem(sk);
     const fresh = lines.filter((l) => !l.beam).map((l) => l.id);
-    if (item) editSketch((d) => setBeams(d, fresh, { item_id: item }));
+    if (item && byId.has(item)) editSketch((d) => setBeams(d, fresh, { item_id: item }));
     else setBeamPending(sel.join());
-  }, [sk, editSketch]);
+  }, [sk, editSketch, byId]);
 
   const [help, setHelp] = useState(false);
 
@@ -278,7 +278,7 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
         className="flex max-h-[54dvh] w-full shrink-0 flex-col overflow-y-auto border-t border-line bg-surface md:max-h-none md:w-[340px] md:border-s md:border-t-0">
         <Details sk={sk} status={status} readOnly={readOnly} canDraw={canDraw} units={units}
           editSketch={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onRelate={relate} onDelete={deleteSelected}
-          onConstruction={toggleConstruction} beams={beams} bars={bars} onBeams={toggleBeams} beamPending={beamPending} />
+          onConstruction={toggleConstruction} beams={beams} bars={bars} byId={byId} onBeams={toggleBeams} beamPending={beamPending} />
       </aside>
     </div>
   );
@@ -334,7 +334,7 @@ function ToolHint({ sketch: sk, empty, units, onDimension }: {
   );
 }
 
-function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimension, onDimension, onRelate, onDelete, onConstruction, beams, bars, onBeams, beamPending }: {
+function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimension, onDimension, onRelate, onDelete, onConstruction, beams, bars, byId, onBeams, beamPending }: {
   sk: Sketch; status: ReturnType<typeof solve>; readOnly: boolean; canDraw: boolean; units: Units;
   editSketch: (fn: (d: Sketch) => void, key?: string) => void;
   onSetDimension: (id: string, v: number) => void;
@@ -344,6 +344,7 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
   onConstruction: () => void;
   beams: BeamResult;
   bars: CatalogItem[];
+  byId: Map<string, CatalogItem>;
   onBeams: () => void;
   beamPending: string;
 }) {
@@ -405,7 +406,7 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
               </p>
             );
           })() : null}
-          {showBeam ? <BeamPanel sk={sk} lines={selectedLines} items={bars} shapes={beams.shapes} units={units} editSketch={editSketch} /> : null}
+          {showBeam ? <BeamPanel sk={sk} lines={selectedLines} items={bars} byId={byId} shapes={beams.shapes} units={units} editSketch={editSketch} /> : null}
           {options.length || dim || selectedShapes.length ? (
             <div className="flex flex-wrap gap-1.5">
               {selectedShapes.length ? <Button size="sm" icon={<Rows3 size={14} />} onClick={() => setRepeating(true)}>{t("editor.repeat")}</Button> : null}

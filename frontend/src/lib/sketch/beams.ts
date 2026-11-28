@@ -12,6 +12,7 @@
 
 import type { CatalogItem } from "@/lib/api/client";
 import { add, dot, Profile, rnd, scale, solve as solveFrame, sub, type EndCut, type MemberResult, type Plane, type Vec } from "@/lib/frame/kernel";
+import { enFrame } from "@/lib/frame/i18n";
 import { sectionOf } from "@/lib/frame/parts";
 import type { Anchor, Frame, FrameMember } from "@/lib/frame/types";
 import { pointAt } from "./model";
@@ -42,6 +43,9 @@ export type BeamResult = { shapes: Map<string, BeamShape>; warnings: string[] };
 const ON_LINE_MM = 0.5;
 // The kernel's own: two ends this opposed are a straight run.
 const STRAIGHT = 0.999;
+// A flush cut only where the other board lies well across this one (corners of about 30° to 150°):
+// nearer straight, it would be a long sliver, so the kernel's square end stays.
+const FLUSH_ACROSS = 0.5;
 const ANCHOR: Record<Beam["side"], Anchor> = { auto: "auto", center: "c", left: "l", right: "r" };
 
 /** A profile's width in the drawing and its thickness out of it: on edge shows the narrow side. */
@@ -77,7 +81,7 @@ export function solveBeams(sk: Sketch, byId: Map<string, CatalogItem>): BeamResu
     };
     const res = solveFrame(frame, profiles);
     warnings.push(...res.warnings);
-    for (const m of flushCorners(res.members, members)) {
+    for (const m of flushCorners(res.members, members, warnings)) {
       const l = group.find((x) => x.id === m.id)!;
       const cu = m.anchor_uv[0];
       shapes.set(m.id, {
@@ -157,7 +161,7 @@ const into = (m: MemberResult, end: 0 | 1): Vec => (end === 0 ? m.x : scale(m.x,
  * Two boards meeting at an angle (not square, not straight on): the board running through gets its
  * end cut flush with the other board's outer edge, and is measured again.
  */
-function flushCorners(results: MemberResult[], members: FrameMember[]): MemberResult[] {
+function flushCorners(results: MemberResult[], members: FrameMember[], warnings: string[]): MemberResult[] {
   const out = new Map(results.map((r) => [r.id, r]));
   const ends = new Map<string, [string, 0 | 1][]>();
   for (const m of members) {
@@ -181,11 +185,13 @@ function flushCorners(results: MemberResult[], members: FrameMember[]): MemberRe
     const w2 = o.profile.w / 2, cu = o.anchor_uv[0];
     const faces: [Vec, number][] = [[o.u, w2 - cu], [scale(o.u, -1), w2 + cu]];
     const [f, dist] = dot(faces[0][0], away) >= dot(faces[1][0], away) ? faces[0] : faces[1];
-    if (dot(f, away) < 0.05) continue;
+    if (dot(f, away) < FLUSH_ACROSS) continue;
     const onAxis = add(o.a, scale(o.x, dot(sub(node, o.a), o.x)));
     const planes: [Plane, Plane] = [...t.planes];
     planes[te] = { point: add(onAxis, scale(f, dist)), normal: f };
-    out.set(t.id, remeasure({ ...t, planes }));
+    const next = remeasure({ ...t, planes });
+    if (next.sp <= 0) warnings.push(enFrame("warn.usedUp", { bar: t.id }));
+    out.set(t.id, next);
   }
   return results.map((r) => out.get(r.id)!);
 }

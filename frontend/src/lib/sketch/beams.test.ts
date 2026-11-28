@@ -58,6 +58,13 @@ describe("beams", () => {
     expect(top.ends.every((e) => Math.abs(e.miter - 14) < 0.1)).toBe(true); // between the sides
   });
 
+  it("keeps a gentle bend square rather than a long sliver", () => {
+    // Two boards bending 10° at b: the through one isn't cut flush along the other's side.
+    const pts = [P("a", 0, 0), P("b", 1000, 0), P("c", 1000 + 985, 174)];
+    const r = solveBeams(sketch(pts, [beam("ab", "a", "b", { side: "center" }), beam("bc", "b", "c", { side: "center" })]), byId);
+    for (const s of r.shapes.values()) expect(s.lp).toBeLessThan(1100);
+  });
+
   it("puts the board on the side asked for", () => {
     const pts = [P("a", 0, 0), P("b", 1000, 0)];
     const left = solveBeams(sketch(pts, [beam("l", "a", "b", { side: "left" })]), byId).shapes.get("l")!;

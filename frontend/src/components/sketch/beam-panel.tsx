@@ -17,8 +17,8 @@ type Side = "auto" | "center" | "side";
  * The selected lines as beams: what they're cut from, which face shows, and which side of the line
  * the board sits. Settings apply to all of them; a line that isn't a beam yet becomes one.
  */
-export function BeamPanel({ sk, lines, items, shapes, units, editSketch }: {
-  sk: Sketch; lines: string[]; items: CatalogItem[]; shapes: Map<string, BeamShape>; units: Units;
+export function BeamPanel({ sk, lines, items, byId, shapes, units, editSketch }: {
+  sk: Sketch; lines: string[]; items: CatalogItem[]; byId: Map<string, CatalogItem>; shapes: Map<string, BeamShape>; units: Units;
   editSketch: (fn: (d: Sketch) => void, key?: string) => void;
 }) {
   const t = useTranslations("sketch.beam");
@@ -29,7 +29,7 @@ export function BeamPanel({ sk, lines, items, shapes, units, editSketch }: {
   const side = same("side");
   const set = (patch: Partial<Beam>) => editSketch((d) => setBeams(d, lines, patch));
   const one = lines.length === 1 ? shapes.get(lines[0]) : undefined;
-  const unknown = beams.length > 0 && lines.some((l) => !shapes.has(l)) && items.length > 0;
+  const unknown = items.length > 0 && beams.some((b) => !byId.has(b.item_id));
 
   /** Off the line to one side: start from where auto put it (left, for a centred one). */
   const toSide = () => editSketch((d) => {

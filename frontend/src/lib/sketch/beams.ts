@@ -20,7 +20,7 @@ import type { Anchor, Frame, FrameJoint, FrameMember } from "@/lib/frame/types";
 import type { Translator } from "@/lib/lang";
 import { pointAt } from "./model";
 import type { V2 } from "./solve";
-import type { Line, Sketch } from "./types";
+import { ORIGIN, type Line, type Sketch } from "./types";
 
 export type Beam = NonNullable<Line["beam"]>;
 
@@ -149,7 +149,7 @@ export function pruneJoints(sk: Sketch) {
   if (!sk.joints?.length) return;
   const points = new Set(sk.points.map((p) => p.id));
   const beams = new Set(sk.shapes.filter((s) => s.kind === "line" && s.beam && !s.construction).map((s) => s.id));
-  const kept = sk.joints.filter((j) => (points.has(j.point) || j.point === "origin") && (!j.through || beams.has(j.through)));
+  const kept = sk.joints.filter((j) => (points.has(j.point) || j.point === ORIGIN) && (!j.through || beams.has(j.through)));
   if (kept.length !== sk.joints.length) sk.joints = kept;
 }
 
@@ -187,8 +187,9 @@ function jointAt(sk: Sketch, point: string, lines: string[], set: FrameJoint | u
   let dir: V2 = [dirs.reduce((x, d) => x + d[0], 0), dirs.reduce((y, d) => y + d[1], 0)];
   const n = Math.hypot(dir[0], dir[1]);
   dir = n > 1e-6 ? [dir[0] / n, dir[1] / n] : [-dirs[0][1], dirs[0][0]];
-  const kind = set?.kind ?? "butt";
-  return { point, at: pointAt(sk, point), dir, lines, kind, through: kind === "butt" ? set?.through ?? longest : null, longest };
+  // The kernel miters two or three boards only; more than that butt.
+  const kind = set?.kind === "miter" && lines.length <= 3 ? "miter" : "butt";
+  return { point, at: pointAt(sk, point), dir, lines, kind, through: kind === "butt" ? (set?.kind === "butt" && set.through) || longest : null, longest };
 }
 
 /**

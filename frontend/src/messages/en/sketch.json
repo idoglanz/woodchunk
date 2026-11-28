@@ -373,6 +373,9 @@
     "ends": "Ends: {a} and {b}",
     "square": "square",
     "remove": "Back to a line",
-    "unknown": "Its material isn't in the catalog any more, so it's drawn as a line."
+    "unknown": "Its material isn't in the catalog any more, so it's drawn as a line.",
+    "jointButt": "Butt joint, {through} runs through. Click for the next way.",
+    "jointMiter": "Miter joint. Click for the next way.",
+    "length": "{name}: cut {lp}"
   }
 }

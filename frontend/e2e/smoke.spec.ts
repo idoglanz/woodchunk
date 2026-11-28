@@ -354,7 +354,19 @@ test("sketch beams: lines drawn as boards, cut where they meet", async ({ page }
   await panel.getByRole("tab", { name: "Flat" }).click();
   await expect(panel).toContainText("100 × 44 mm");
   await expect(panel).toContainText("Cut 512 mm");
+  // A corner's mark steps through the ways its boards meet: each one through, then a miter.
+  await expect(page.getByRole("button", { name: /^Butt joint/ })).toHaveCount(4);
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok() && (r.request().postData() ?? "").includes('"kind":"miter"'));
+  for (let i = 0; i < 3 && !(await page.getByRole("button", { name: /^Miter joint/ }).count()); i++) {
+    await page.getByRole("button", { name: /^Butt joint/ }).first().click();
+  }
+  await expect(page.getByRole("button", { name: /^Miter joint/ })).toHaveCount(1);
+  await saved;
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Miter joint/ })).toHaveCount(1);
+
   // Back to a line: three boards left.
+  await page.mouse.click(box.x + left, box.y + (top + bottom) / 2);
   await panel.getByRole("button", { name: "Back to a line" }).click();
   await expect(svg.locator("polygon")).toHaveCount(3);
 });

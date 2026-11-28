@@ -153,9 +153,14 @@ separate step (Make parts); a new beam shows its narrow side ("on edge").
   angles). Helpers can't be beams.
 
 Phases:
-1. **Beams draw** (this): data, the kernel adapter, boards on the canvas, the panel.
-2. **Corners:** a mark at each joint to switch butt / miter and which board runs through
-   (`Sketch.joints`), labels with lengths and angles on the canvas, warnings shown.
+1. **Beams draw** (done): data, the kernel adapter, boards on the canvas, the panel.
+2. **Corners** (done): `Sketch.joints = [{ point, kind: butt | miter, through }]`, unset = butt with
+   the longest through. A mark just inside each corner where two or more boards end (not a
+   straight run, not an end on another board's middle) steps through: each board running through,
+   then a miter (two or three boards), then back to the default (stored as no joint). Joints on
+   points or boards that are gone are dropped (editor and server). Boards show their cut length and
+   end angles when selected or with all measurements on; the kernel's warnings show under the
+   sketch's status, naming the lines.
 3. **Parts:** Make parts from beams writes LP, SP, end cuts and material; sketch edits keep them
    (and their angles) in step. The cut list, plan and shop sheet already handle angled ends.
 4. **Later:** inner-edge measurements, dimensions to a board's other edge, open as a 3D frame.

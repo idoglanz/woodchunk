@@ -8,16 +8,19 @@
  *
  * The line is one edge of the board (auto: the outside edge of a closed shape), its centre, or the
  * edge on a chosen side. Dimensions stay on the lines; the board's own width comes from its profile.
+ * Where boards end together, `Sketch.joints` can make the corner a miter or pick the board that runs
+ * through.
  */
 
 import type { CatalogItem } from "@/lib/api/client";
 import { add, dot, Profile, rnd, scale, solve as solveFrame, sub, type EndCut, type MemberResult, type Plane, type Vec } from "@/lib/frame/kernel";
 import { enFrame } from "@/lib/frame/i18n";
 import { sectionOf } from "@/lib/frame/parts";
-import type { Anchor, Frame, FrameMember } from "@/lib/frame/types";
+import type { Anchor, Frame, FrameJoint, FrameMember } from "@/lib/frame/types";
+import type { Translator } from "@/lib/lang";
 import { pointAt } from "./model";
 import type { V2 } from "./solve";
-import type { Line, Sketch } from "./types";
+import { ORIGIN, type Line, type Sketch } from "./types";
 
 export type Beam = NonNullable<Line["beam"]>;
 
@@ -37,7 +40,23 @@ export type BeamShape = {
   side: "left" | "right" | "center";
 };
 
-export type BeamResult = { shapes: Map<string, BeamShape>; warnings: string[] };
+/** A corner where two or more boards end, and how they meet there. */
+export type BeamJoint = {
+  point: string;
+  /** Where it is, and the way into the corner (between the boards), for its mark. */
+  at: V2;
+  dir: V2;
+  /** The beams that end here, in the sketch's order. */
+  lines: string[];
+  kind: "butt" | "miter";
+  /** The board running through (butt). */
+  through: string | null;
+  /** The one that runs through when nothing is set: the longest. */
+  longest: string;
+};
+
+export type BeamResult = { shapes: Map<string, BeamShape>; joints: BeamJoint[]; warnings: string[] };
+export type SketchJoint = Sketch["joints"][number];
 
 // An end this close to another beam's middle butts into it (the kernel's own tolerance).
 const ON_LINE_MM = 0.5;
@@ -56,9 +75,13 @@ export function beamSize(item: CatalogItem, face: Beam["face"]): [number, number
   return face === "edge" ? [narrow, wide] : [wide, narrow];
 }
 
-/** The sketch's beams as boards, with how each is cut. Beams whose material isn't known stay lines. */
-export function solveBeams(sk: Sketch, byId: Map<string, CatalogItem>): BeamResult {
+/**
+ * The sketch's beams as boards, with how each is cut and where they meet. Beams whose material isn't
+ * known stay lines. `t` and `names` word the warnings (English and line ids by default).
+ */
+export function solveBeams(sk: Sketch, byId: Map<string, CatalogItem>, t: Translator<"frame"> = enFrame, names?: Map<string, string>): BeamResult {
   const shapes = new Map<string, BeamShape>();
+  const joints: BeamJoint[] = [];
   const warnings: string[] = [];
   const beams = sk.shapes.filter((s): s is Line & { beam: Beam } => s.kind === "line" && !s.construction && !!s.beam);
   for (const group of groups(sk, beams)) {
@@ -70,18 +93,24 @@ export function solveBeams(sk: Sketch, byId: Map<string, CatalogItem>): BeamResu
       if (!size) continue;
       const key = `${size[0]}x${size[1]}`;
       profiles[key] ??= new Profile("rect", size[0], size[1]);
-      members.push({ id: l.id, a: l.a, b: l.b, item_id: key, anchor: ANCHOR[l.beam.side] });
+      members.push({ id: l.id, a: l.a, b: l.b, item_id: key, anchor: ANCHOR[l.beam.side], name: names?.get(l.id) ?? l.id });
     }
     if (!members.length) continue;
     const used = [...new Set(members.flatMap((m) => [m.a, m.b]))];
+    const corners = cornersOf(sk, members);
     const frame: Frame = {
       defaults: { corner: "butt", lines: "outside" },
       nodes: used.map((id) => { const [x, y] = pointAt(sk, id); return { id, x, y, z: 0 }; }),
       members,
+      joints: (sk.joints ?? []).flatMap((j): FrameJoint[] => {
+        const c = corners.get(j.point);
+        return c && (!j.through || c.includes(j.through)) ? [{ node: j.point, kind: j.kind, through: j.through }] : [];
+      }),
     };
-    const res = solveFrame(frame, profiles);
+    const res = solveFrame(frame, profiles, t);
     warnings.push(...res.warnings);
-    for (const m of flushCorners(res.members, members, warnings)) {
+    for (const [point, lines] of corners) joints.push(jointAt(sk, point, lines, frame.joints!.find((j) => j.node === point)));
+    for (const m of flushCorners(res.members, members, warnings, t)) {
       const l = group.find((x) => x.id === m.id)!;
       const cu = m.anchor_uv[0];
       shapes.set(m.id, {
@@ -90,7 +119,77 @@ export function solveBeams(sk: Sketch, byId: Map<string, CatalogItem>): BeamResu
       });
     }
   }
-  return { shapes, warnings: [...new Set(warnings)] };
+  return { shapes, joints, warnings: [...new Set(warnings)] };
+}
+
+/**
+ * The ways the boards at a corner can meet: each one running through (butt), or a miter (two or
+ * three boards). Clicking a corner's mark steps through them.
+ */
+export function jointOptions(j: BeamJoint): { kind: "butt" | "miter"; through: string | null }[] {
+  return [...j.lines.map((l) => ({ kind: "butt" as const, through: l })), ...(j.lines.length <= 3 ? [{ kind: "miter" as const, through: null }] : [])];
+}
+
+/** The joint after this one's, as stored: none when it's the default (butt, the longest through). */
+export function nextJoint(j: BeamJoint): SketchJoint | null {
+  const options = jointOptions(j);
+  const now = options.findIndex((o) => o.kind === j.kind && (o.kind === "miter" || o.through === j.through));
+  const next = options[(now + 1) % options.length];
+  return next.kind === "butt" && next.through === j.longest ? null : { point: j.point, ...next };
+}
+
+/** Set how the boards meet at a point (null: the default). */
+export function setJoint(sk: Sketch, point: string, joint: SketchJoint | null) {
+  sk.joints = (sk.joints ?? []).filter((j) => j.point !== point);
+  if (joint) sk.joints.push(joint);
+}
+
+/** Drop joints on points or lines that are gone (merged, deleted, no longer beams). */
+export function pruneJoints(sk: Sketch) {
+  if (!sk.joints?.length) return;
+  const points = new Set(sk.points.map((p) => p.id));
+  const beams = new Set(sk.shapes.filter((s) => s.kind === "line" && s.beam && !s.construction).map((s) => s.id));
+  const kept = sk.joints.filter((j) => (points.has(j.point) || j.point === ORIGIN) && (!j.through || beams.has(j.through)));
+  if (kept.length !== sk.joints.length) sk.joints = kept;
+}
+
+/**
+ * Corners with a choice: points where two or more boards end, unless they are one straight run or
+ * end on another board's middle (those always butt).
+ */
+function cornersOf(sk: Sketch, members: FrameMember[]): Map<string, string[]> {
+  const ends = new Map<string, string[]>();
+  for (const m of members) for (const p of [m.a, m.b]) ends.set(p, [...(ends.get(p) ?? []), m.id]);
+  const out = new Map<string, string[]>();
+  for (const [p, ids] of ends) {
+    if (ids.length < 2) continue;
+    const q = pointAt(sk, p);
+    if (members.some((m) => !ids.includes(m.id) && onSegment(q, pointAt(sk, m.a), pointAt(sk, m.b)))) continue;
+    const dirs = ids.map((id) => intoFrom(sk, members.find((m) => m.id === id)!, p));
+    if (dirs.some((d, i) => dirs.some((e, k) => k > i && d[0] * e[0] + d[1] * e[1] < -STRAIGHT))) continue;
+    out.set(p, ids);
+  }
+  return out;
+}
+
+/** A line's direction away from one of its ends, into the board. */
+function intoFrom(sk: Sketch, m: FrameMember, from: string): V2 {
+  const [a, b] = m.a === from ? [pointAt(sk, m.a), pointAt(sk, m.b)] : [pointAt(sk, m.b), pointAt(sk, m.a)];
+  const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [(b[0] - a[0]) / n, (b[1] - a[1]) / n];
+}
+
+function jointAt(sk: Sketch, point: string, lines: string[], set: FrameJoint | undefined): BeamJoint {
+  const len = (id: string) => { const l = sk.shapes.find((s) => s.id === id) as Line; const [a, b] = [pointAt(sk, l.a), pointAt(sk, l.b)]; return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+  // The kernel's own pick: the longest, the first of equals.
+  const longest = lines.reduce((best, id) => (len(id) > len(best) ? id : best));
+  const dirs = lines.map((id) => { const l = sk.shapes.find((s) => s.id === id) as Line; return intoFrom(sk, { id, a: l.a, b: l.b }, point); });
+  let dir: V2 = [dirs.reduce((x, d) => x + d[0], 0), dirs.reduce((y, d) => y + d[1], 0)];
+  const n = Math.hypot(dir[0], dir[1]);
+  dir = n > 1e-6 ? [dir[0] / n, dir[1] / n] : [-dirs[0][1], dirs[0][0]];
+  // The kernel miters two or three boards only; more than that butt.
+  const kind = set?.kind === "miter" && lines.length <= 3 ? "miter" : "butt";
+  return { point, at: pointAt(sk, point), dir, lines, kind, through: kind === "butt" ? (set?.kind === "butt" && set.through) || longest : null, longest };
 }
 
 /**
@@ -161,7 +260,7 @@ const into = (m: MemberResult, end: 0 | 1): Vec => (end === 0 ? m.x : scale(m.x,
  * Two boards meeting at an angle (not square, not straight on): the board running through gets its
  * end cut flush with the other board's outer edge, and is measured again.
  */
-function flushCorners(results: MemberResult[], members: FrameMember[], warnings: string[]): MemberResult[] {
+function flushCorners(results: MemberResult[], members: FrameMember[], warnings: string[], tr: Translator<"frame">): MemberResult[] {
   const out = new Map(results.map((r) => [r.id, r]));
   const ends = new Map<string, [string, 0 | 1][]>();
   for (const m of members) {
@@ -190,7 +289,7 @@ function flushCorners(results: MemberResult[], members: FrameMember[], warnings:
     const planes: [Plane, Plane] = [...t.planes];
     planes[te] = { point: add(onAxis, scale(f, dist)), normal: f };
     const next = remeasure({ ...t, planes });
-    if (next.sp <= 0) warnings.push(enFrame("warn.usedUp", { bar: t.id }));
+    if (next.sp <= 0) warnings.push(tr("warn.usedUp", { bar: members.find((m) => m.id === t.id)?.name ?? t.id }));
     out.set(t.id, next);
   }
   return results.map((r) => out.get(r.id)!);

@@ -22,7 +22,7 @@ import { sectionOf } from "@/lib/frame/parts";
 import { useMediaQuery } from "@/lib/focus";
 import { acting, addDimension, addRelation, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
 import { useCatalog, useItemMap } from "@/lib/queries";
-import { lastBeamItem, setBeams, solveBeams, type BeamResult } from "@/lib/sketch/beams";
+import { lastBeamItem, nextJoint, pruneJoints, setBeams, setJoint, solveBeams, type BeamJoint, type BeamResult } from "@/lib/sketch/beams";
 import { partLabels, partLines, syncParts } from "@/lib/sketch/parts";
 import { solve } from "@/lib/sketch/solve";
 import { isBuiltIn, isMid, type Constraint, type Line, type Sketch } from "@/lib/sketch/types";
@@ -71,6 +71,7 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
       const d = c.sketches.find((x) => x.id === sk.id);
       if (!d) return;
       fn(d);
+      pruneJoints(d); // joints on points or boards that are gone
       const r = solve(d, { quick: true });
       if (r.ok) take(d, r.sketch);
       syncParts(c, d.id); // parts cut to its lines follow, in the same undo step
@@ -85,7 +86,10 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
   const catalog = useCatalog({ kind: "lumber" });
   const byId = useItemMap(catalog.data, sk.shapes.map((s) => (s.kind === "line" ? s.beam?.item_id : null)));
   const bars = useMemo(() => (catalog.data ?? []).filter((i) => sectionOf(i)), [catalog.data]);
-  const beams = useMemo(() => solveBeams(shown, byId), [shown, byId]);
+  const tf = useTranslations("frame");
+  const names = useMemo(() => itemNames(sk, t), [sk, t]);
+  const beams = useMemo(() => solveBeams(shown, byId, tf, names), [shown, byId, tf, names]);
+  const onJoint = useCallback((j: BeamJoint) => editSketch((d) => setJoint(d, j.point, nextJoint(j))), [editSketch]);
   const steel = useMemo(() => new Set([...byId.values()].filter((i) => i.material === "steel").map((i) => i.id)), [byId]);
   /** Selected lines that wait for a material to become beams (no beam in the sketch to copy yet). */
   const [beamPending, setBeamPending] = useState("");
@@ -244,7 +248,7 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
       <div className="relative min-h-[46dvh] min-w-0 flex-1" ref={box}>
         {view && size.w ? (
           <SketchCanvas sketch={shown} status={status} canDraw={canDraw} canType={canType} units={units} view={view} setView={updateView} size={size}
-            onEdit={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onFit={fitView} parts={parts} beams={beams.shapes} steel={steel} />
+            onEdit={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onFit={fitView} parts={parts} beams={beams.shapes} steel={steel} joints={beams.joints} onJoint={onJoint} />
         ) : null}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
           <Link href={`/projects/${projectId}/build`} aria-label={t("editor.backToBuild")}
@@ -383,6 +387,9 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
         )}
         <AssemblyPicker sk={sk} readOnly={readOnly} editSketch={editSketch} />
         <StatusLine sk={sk} status={status} names={names} />
+        {beams.warnings.length ? (
+          <ul className="mt-1.5 flex flex-col gap-0.5 text-[13px] text-warn">{beams.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        ) : null}
       </div>
 
       {canDraw && ui.selected.length ? (

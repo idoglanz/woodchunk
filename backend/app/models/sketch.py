@@ -77,6 +77,14 @@ class SketchConstraint(Model):
     side: int | None = Field(default=None, ge=-1, le=1)
 
 
+class SketchJoint(Model):
+    """How beams that end at a point meet: butt (one runs through) or miter. Unset: butt, the longest through."""
+
+    point: str = Field(min_length=1, max_length=40)
+    kind: Literal["butt", "miter"] = "butt"
+    through: str | None = Field(default=None, max_length=40)  # the line that runs through (butt)
+
+
 class Sketch(Model):
     id: str = Field(default_factory=new_id, max_length=40)
     name: str = Field(default="Sketch", min_length=1, max_length=80)
@@ -84,6 +92,7 @@ class Sketch(Model):
     points: list[SketchPoint] = Field(default=[], max_length=2000)
     shapes: list[SketchShape] = Field(default=[], max_length=2000)
     constraints: list[SketchConstraint] = Field(default=[], max_length=4000)
+    joints: list[SketchJoint] = Field(default=[], max_length=2000)
 
     @model_validator(mode="after")
     def _references(self):
@@ -104,4 +113,13 @@ class Sketch(Model):
         for c in self.constraints:
             if any(r not in points and r not in shapes and r not in AXES and r not in mids for r in c.refs):
                 raise ValueError(f"constraint {c.id} refers to something that isn't in the sketch")
+        # A joint whose point or through line has gone (merged, deleted) no longer applies: dropped.
+        lines = {s.id for s in self.shapes if s.kind == "line"}
+        seen: set[str] = set()
+        kept = []
+        for j in self.joints:
+            if j.point in points and (j.through is None or j.through in lines) and j.point not in seen:
+                seen.add(j.point)
+                kept.append(j)
+        self.joints = kept
         return self

@@ -490,6 +490,14 @@ async def test_sketches_are_saved_and_checked(client):
         assert (r.status_code == 200) == ok, r.text
         if ok:
             body["version"] = r.json()["version"]
+    # How beams meet at a point is kept; a joint on a point or line that's gone is dropped.
+    joints = [{"point": "b", "kind": "miter", "through": None}, {"point": "zz", "kind": "butt", "through": None},
+              {"point": "a", "kind": "butt", "through": "gone"}]
+    body["sketches"] = [{**sketch, "joints": joints}]
+    r = await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))
+    assert r.status_code == 200, r.text
+    assert r.json()["sketches"][0]["joints"] == joints[:1]
+    body["version"] = r.json()["version"]
     # A line drawn as a beam keeps its material and settings; its side is one of four.
     for side, ok in (("left", True), ("up", False)):
         beam = {"item_id": "pine", "side": side, "face": "flat"}

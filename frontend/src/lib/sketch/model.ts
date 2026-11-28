@@ -16,7 +16,7 @@ export function newSketch(existing: { name: string }[], t: Translator<"sketch">,
   const base = assembly?.name ? t("names.forAssembly", { name: assembly.name }) : null;
   let name = base ?? t("names.sketch", { n: existing.length + 1 });
   for (let n = base ? 2 : existing.length + 1; names.has(name); n++) name = base ? `${base} ${n}` : t("names.sketch", { n });
-  return { id: newId(), name: name.slice(0, 80), assembly_id: assembly?.id ?? null, points: [], shapes: [], constraints: [] };
+  return { id: newId(), name: name.slice(0, 80), assembly_id: assembly?.id ?? null, points: [], shapes: [], constraints: [], joints: [] };
 }
 
 /** Uses of a shape's points: line ends, a circle's centre, an arc's centre and ends. */

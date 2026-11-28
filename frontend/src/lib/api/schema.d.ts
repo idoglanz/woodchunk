@@ -3167,6 +3167,11 @@ export interface components {
              * @default []
              */
             constraints: components["schemas"]["SketchConstraint-Input"][];
+            /**
+             * Joints
+             * @default []
+             */
+            joints: components["schemas"]["SketchJoint-Input"][];
         };
         /** Sketch */
         "Sketch-Output": {
@@ -3194,6 +3199,11 @@ export interface components {
              * @default []
              */
             constraints: components["schemas"]["SketchConstraint-Output"][];
+            /**
+             * Joints
+             * @default []
+             */
+            joints: components["schemas"]["SketchJoint-Output"][];
         };
         /**
          * SketchArc
@@ -3362,6 +3372,38 @@ export interface components {
             driving: boolean;
             /** Side */
             side: number | null;
+        };
+        /**
+         * SketchJoint
+         * @description How beams that end at a point meet: butt (one runs through) or miter. Unset: butt, the longest through.
+         */
+        "SketchJoint-Input": {
+            /** Point */
+            point: string;
+            /**
+             * Kind
+             * @default butt
+             * @enum {string}
+             */
+            kind: "butt" | "miter";
+            /** Through */
+            through?: string | null;
+        };
+        /**
+         * SketchJoint
+         * @description How beams that end at a point meet: butt (one runs through) or miter. Unset: butt, the longest through.
+         */
+        "SketchJoint-Output": {
+            /** Point */
+            point: string;
+            /**
+             * Kind
+             * @default butt
+             * @enum {string}
+             */
+            kind: "butt" | "miter";
+            /** Through */
+            through: string | null;
         };
         /** SketchLine */
         "SketchLine-Input": {

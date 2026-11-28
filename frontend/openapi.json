@@ -8093,6 +8093,15 @@
       "maxItems": 4000,
       "title": "Constraints",
       "default": []
+     },
+     "joints": {
+      "items": {
+       "$ref": "#/components/schemas/SketchJoint-Input"
+      },
+      "type": "array",
+      "maxItems": 2000,
+      "title": "Joints",
+      "default": []
      }
     },
     "type": "object",
@@ -8168,6 +8177,15 @@
       "maxItems": 4000,
       "title": "Constraints",
       "default": []
+     },
+     "joints": {
+      "items": {
+       "$ref": "#/components/schemas/SketchJoint-Output"
+      },
+      "type": "array",
+      "maxItems": 2000,
+      "title": "Joints",
+      "default": []
      }
     },
     "type": "object",
@@ -8177,7 +8195,8 @@
      "assembly_id",
      "points",
      "shapes",
-     "constraints"
+     "constraints",
+     "joints"
     ],
     "title": "Sketch"
    },
@@ -8583,6 +8602,82 @@
      "side"
     ],
     "title": "SketchConstraint"
+   },
+   "SketchJoint-Input": {
+    "properties": {
+     "point": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Point"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "butt",
+       "miter"
+      ],
+      "title": "Kind",
+      "default": "butt"
+     },
+     "through": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Through"
+     }
+    },
+    "type": "object",
+    "required": [
+     "point"
+    ],
+    "title": "SketchJoint",
+    "description": "How beams that end at a point meet: butt (one runs through) or miter. Unset: butt, the longest through."
+   },
+   "SketchJoint-Output": {
+    "properties": {
+     "point": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Point"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "butt",
+       "miter"
+      ],
+      "title": "Kind",
+      "default": "butt"
+     },
+     "through": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Through"
+     }
+    },
+    "type": "object",
+    "required": [
+     "point",
+     "kind",
+     "through"
+    ],
+    "title": "SketchJoint",
+    "description": "How beams that end at a point meet: butt (one runs through) or miter. Unset: butt, the longest through."
    },
    "SketchLine-Input": {
     "properties": {

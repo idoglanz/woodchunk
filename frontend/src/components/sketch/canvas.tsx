@@ -7,8 +7,8 @@ import { AsmChip } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { useEditor } from "@/lib/editor";
 import type { Translator } from "@/lib/lang";
-import { beamAt, type BeamShape } from "@/lib/sketch/beams";
-import { acting, addArc, addCircle, addConstraint, addLine, addPoint, addRectangle, connected, cornerSide, deleteItems, dimensionFor, isDimension, mergePoints, movable, pointAt, round, take } from "@/lib/sketch/model";
+import { beamAt, type BeamJoint, type BeamShape } from "@/lib/sketch/beams";
+import { acting, addArc, addCircle, addConstraint, addLine, addPoint, addRectangle, connected, cornerSide, deleteItems, dimensionFor, isDimension, itemNames, mergePoints, movable, pointAt, round, take } from "@/lib/sketch/model";
 import { LIMIT, solve, type SolveResult, type V2 } from "@/lib/sketch/solve";
 import { AXES, baseOf, isMid, midOf, ORIGIN, X_AXIS, Y_AXIS, type Constraint, type Sketch } from "@/lib/sketch/types";
 import { useSketchUI, type Anchor } from "@/lib/sketch/ui";
@@ -45,6 +45,9 @@ export type CanvasProps = {
   beams: Map<string, BeamShape>;
   /** Catalog items that are steel (their boards are drawn grey). */
   steel: Set<string>;
+  /** Corners where boards end together, and a click to change how they meet. */
+  joints: BeamJoint[];
+  onJoint: (j: BeamJoint) => void;
 };
 
 type Gesture =
@@ -62,6 +65,7 @@ export function SketchCanvas(props: CanvasProps) {
   const [hover, setHover] = useState<{ at: V2; item: string | null; snap: string | null } | null>(null);
   const hoverAt = useRef<V2 | null>(null);
   const t = useTranslations("sketch");
+  const names = useMemo(() => itemNames(sk, t), [sk, t]);
 
   const px = 1 / view.scale; // mm per screen pixel
   const toScreen = (p: V2): V2 => [(p[0] - view.cx) * view.scale + size.w / 2, size.h / 2 - (p[1] - view.cy) * view.scale];
@@ -561,6 +565,30 @@ export function SketchCanvas(props: CanvasProps) {
             </span>
           );
         })}
+        {[...props.beams.values()].filter((b) => ui.showAll || lit.has(b.line)).map((b) => {
+          // A board's cut length (and its end angles), on the board, when shown or picked.
+          const mid = toScreen([b.outline.reduce((x, p) => x + p[0], 0) / 4, b.outline.reduce((y, p) => y + p[1], 0) / 4]);
+          const angled = b.ends.some((e) => e.miter);
+          return (
+            <span key={`len-${b.line}`} title={t("beam.length", { name: names.get(b.line) ?? "", lp: `${fmt("distance", b.lp, props.units)} ${props.units}` })}
+              className="tnum absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-surface/90 px-1.5 py-0.5 text-[11px] font-semibold text-ink-2 shadow-[var(--shadow-card)]"
+              style={{ left: mid[0], top: mid[1] }}>
+              {fmt("distance", b.lp, props.units)}{angled ? <span className="font-medium text-ink-3"> · {b.ends.map((e) => `${e.miter}°`).join("/")}</span> : null}
+            </span>
+          );
+        })}
+        {canDraw ? props.joints.map((j) => {
+          // A corner's mark, just inside it: click for the next way the boards meet.
+          const at = toScreen(j.at);
+          const label = j.kind === "miter" ? t("beam.jointMiter") : t("beam.jointButt", { through: names.get(j.through ?? "") ?? "" });
+          return (
+            <button key={`joint-${j.point}`} type="button" title={label} aria-label={label} onClick={() => props.onJoint(j)}
+              className="pointer-events-auto absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink-2 shadow-[var(--shadow-pop)] hover:text-ink"
+              style={{ left: at[0] + j.dir[0] * 24, top: at[1] - j.dir[1] * 24 }}>
+              <JointGlyph kind={j.kind} />
+            </button>
+          );
+        }) : null}
         {dims.map((c) => {
           const m = marksOf(c);
           return m ? <DimensionLabel key={c.id} c={c} sketch={sk} at={toScreen(m.label)} units={props.units} canType={props.canType}
@@ -628,6 +656,16 @@ function rectangle(d: Sketch, from: Anchor, to: Anchor): string[] {
   else if (to.point) mergePoints(d, corner, to.point);
   else if (to.axis) addConstraint(d, "on_line", [corner, to.axis]);
   return lines;
+}
+
+/** An L of two boards: a diagonal seam for a miter, a straight one where one board runs through. */
+function JointGlyph({ kind }: { kind: BeamJoint["kind"] }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 2h4v6h6v4H2z" />
+      <path d={kind === "miter" ? "M2 12 6 8" : "M6 8v4"} />
+    </svg>
+  );
 }
 
 function zoomAt(v: View, s: V2, k: number, w: number, h: number): View {

@@ -462,7 +462,7 @@ async def test_sketches_are_saved_and_checked(client):
               "shapes": [{"id": "l", "kind": "line", "a": "a", "b": "b"}],
               "constraints": [{"id": "c", "kind": "distance", "refs": ["l"], "value": 600, "driving": True}]}
     p = await new_project(client, sketches=[sketch])
-    assert p["sketches"][0]["shapes"][0] == {"id": "l", "kind": "line", "a": "a", "b": "b", "construction": False}
+    assert p["sketches"][0]["shapes"][0] == {"id": "l", "kind": "line", "a": "a", "b": "b", "construction": False, "beam": None}
     assert p["sketches"][0]["constraints"][0]["value"] == 600
     # A shape on a point that isn't there, or a constraint on nothing, is refused.
     bad = {**sketch, "shapes": [{"id": "l", "kind": "line", "a": "a", "b": "zz"}]}
@@ -489,6 +489,15 @@ async def test_sketches_are_saved_and_checked(client):
         r = await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))
         assert (r.status_code == 200) == ok, r.text
         if ok:
+            body["version"] = r.json()["version"]
+    # A line drawn as a beam keeps its material and settings; its side is one of four.
+    for side, ok in (("left", True), ("up", False)):
+        beam = {"item_id": "pine", "side": side, "face": "flat"}
+        body["sketches"] = [{**sketch, "shapes": [{"id": "l", "kind": "line", "a": "a", "b": "b", "beam": beam}]}]
+        r = await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))
+        assert (r.status_code == 200) == ok, r.text
+        if ok:
+            assert r.json()["sketches"][0]["shapes"][0]["beam"] == beam
             body["version"] = r.json()["version"]
 
 

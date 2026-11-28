@@ -4,7 +4,7 @@ import type { Constraint, ConstraintKind, Shape, Sketch, SketchPoint } from "./t
 
 let n = 0;
 const P = (x: number, y: number, id = `p${++n}`): SketchPoint => ({ id, x, y });
-const line = (id: string, a: string, b: string): Shape => ({ id, kind: "line", a, b, construction: false });
+const line = (id: string, a: string, b: string): Shape => ({ id, kind: "line", a, b, construction: false, beam: null });
 const C = (kind: ConstraintKind, refs: string[], value: number | null = null, extra: Partial<Constraint> = {}): Constraint =>
   ({ id: `c${++n}`, kind, refs, value, driving: true, side: null, ...extra });
 const sketch = (points: SketchPoint[], shapes: Shape[], constraints: Constraint[]): Sketch => ({ id: "s", name: "s", assembly_id: null, points, shapes, constraints });

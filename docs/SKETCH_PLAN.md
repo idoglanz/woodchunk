@@ -128,3 +128,34 @@ length while drawing, label positions you can drag, and linking sketch lengths t
   measurements" (M) also shows the angles where lines meet, leaving out right angles, straight
   joins and ones already dimensioned (`view.ts`: `readings`, `jointAngles`).
 
+
+## Beams (2026-11-28)
+
+Most lines in a sketch stand for a board or a bar. A line can be a **beam**: it keeps everything a
+line has (dimensions, relations, dragging) and is drawn as a board of a catalog profile, with its
+corners worked out at whatever angle the lines meet. It is the 3D frame module flattened into the
+sketch, without leaving the sketch. Decisions: butt joints by default; beams first, parts as a
+separate step (Make parts); a new beam shows its narrow side ("on edge").
+
+- **Data:** `SketchLine.beam = { item_id, side, face } | null`. `side`: `auto` (inside a closed
+  shape, centred on a line on its own), `center`, `left` / `right` of the line looking from a to b.
+  `face`: `edge` (the profile's narrow side across the drawing) or `flat` (its wide side).
+- **Geometry** (`lib/sketch/beams.ts`): beams that share an end, or end on another's middle, form a
+  flat frame (nodes at z = 0) solved by the frame kernel, so joints follow the 3D editor's rules (butt,
+  the longer bar running through, T-joints into the face). Each beam is a solid rectangle of its
+  width and thickness. One difference from the kernel: where two boards meet at an angle that isn't
+  square, the through board is cut flush with the other's outer edge (the kernel ends it square at
+  the corner, a notch in a drawing); its long point, short point and end cuts are measured again.
+- **Screen:** boards are drawn under their lines (wood or steel colour); clicking a board selects
+  its line. Beam (B) on selected lines makes them beams with the sketch's last beam material (asks
+  for one the first time) or, if all are beams, back to lines; the Beam panel sets material, face
+  and side (Auto · Centred · One side, with a flip), and shows the cut (long and short point, end
+  angles). Helpers can't be beams.
+
+Phases:
+1. **Beams draw** (this): data, the kernel adapter, boards on the canvas, the panel.
+2. **Corners:** a mark at each joint to switch butt / miter and which board runs through
+   (`Sketch.joints`), labels with lengths and angles on the canvas, warnings shown.
+3. **Parts:** Make parts from beams writes LP, SP, end cuts and material; sketch edits keep them
+   (and their angles) in step. The cut list, plan and shop sheet already handle angled ends.
+4. **Later:** inner-edge measurements, dimensions to a board's other edge, open as a 3D frame.

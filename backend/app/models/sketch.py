@@ -21,12 +21,23 @@ class SketchPoint(Model):
     y: Mm
 
 
+class SketchBeam(Model):
+    """A line drawn as a board or bar of a catalog profile: its width shows, joints are worked out."""
+
+    item_id: str = Field(min_length=1, max_length=40)
+    # Where the board sits: auto = inside a closed shape (centred on a lone line), or centred on the
+    # line, or to its left / right (looking from a to b).
+    side: Literal["auto", "center", "left", "right"] = "auto"
+    face: Literal["edge", "flat"] = "edge"  # edge: the narrow side shows in the drawing; flat: the wide one
+
+
 class SketchLine(Model):
     id: str = Field(min_length=1, max_length=40)
     kind: Literal["line"] = "line"
     a: str
     b: str
     construction: bool = False  # a helper: positions the rest, not a part, needs no size
+    beam: SketchBeam | None = None
 
 
 class SketchCircle(Model):

@@ -221,6 +221,8 @@ test("sketch: draw roughly, pin sizes, read off the rest", async ({ page }, info
   await page.keyboard.press("v");
   await page.mouse.click(box2.x + 160, box2.y + 150);
   await page.keyboard.press("Shift+H");
+  // The relations list starts closed.
+  await page.getByRole("region", { name: "Relations" }).getByRole("button", { name: /^Relations/ }).click();
   await expect(page.getByRole("region", { name: "Relations" }).getByText("Line 5 horizontal")).toBeVisible();
 
   // Midpoints: the free line's middle lined up under the middle of the rectangle's top.
@@ -356,8 +358,7 @@ test("sketch beams: lines drawn as boards, cut where they meet", async ({ page }
   await expect(panel).toContainText("Cut 512 mm");
 
   // The boards as parts, each from its own material: rails 1200, sides 512 between them.
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.getByRole("button", { name: "Make parts" }).click();
+  await page.getByRole("region", { name: "Parts" }).getByRole("button", { name: "Make 4 parts from the sketch" }).click();
   await expect(page.getByText("Cut from each beam's own material")).toBeVisible();
   await page.getByRole("button", { name: "Add 4 parts" }).click();
   await page.keyboard.press("Escape");

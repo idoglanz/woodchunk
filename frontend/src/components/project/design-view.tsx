@@ -240,7 +240,7 @@ const ROW = "grid gap-x-2 gap-y-1.5 grid-cols-[40px_minmax(0,1fr)_32px] [grid-te
   + "@lg:grid-cols-[40px_minmax(0,1fr)_minmax(0,1.3fr)_32px] @lg:[grid-template-areas:'chip_name_mat_del'_'._nums_nums_nums'] "
   + "@2xl:grid-cols-[34px_minmax(0,0.75fr)_minmax(0,1.5fr)_auto_28px] @2xl:[grid-template-areas:'chip_name_mat_nums_del']";
 // The width column also holds the grain toggle, so it gets the extra room for 4-digit sizes.
-const NUMS = "grid grid-cols-[112px_1fr_1fr] gap-2 @2xl:grid-cols-[88px_92px_124px]";
+const NUMS = "grid grid-cols-[112px_1fr_1fr] gap-2 @2xl:grid-cols-[88px_112px_124px]";
 
 function PartRow({ a, p, label, items, byId, problem }: {
   a: Assembly; p: Part; label: string; items: CatalogItem[]; byId: Map<string, CatalogItem>; problem?: string;
@@ -314,8 +314,8 @@ function PartRow({ a, p, label, items, byId, problem }: {
           // Cut to a sketch line: its length is changed there.
           <Tip content={`${t("fromSketch", { sketch: sketchName(p.sketch.sketch_id) })}${angled ? ` · ${cutSummary(p.cuts, tf)}` : ""}`}>
             <Link href={`/projects/${projectId}/sketch/${p.sketch.sketch_id}`} aria-label={t("lengthFromSketch", { label, length: lengthInput(p.length_mm, units), units })}
-              className="tnum flex h-9 items-center justify-end gap-1.5 rounded-lg bg-surface-2/60 px-2.5 text-[14px] text-ink hover:bg-surface-2">
-              <PencilRuler size={13} className="shrink-0 text-ink-3" />{lengthInput(p.length_mm, units)}<span className="text-[12px] text-ink-3">{units}</span>
+              className="tnum flex h-9 min-w-0 items-center justify-end gap-1 overflow-hidden whitespace-nowrap rounded-lg bg-surface-2/60 px-2.5 text-[14px] text-ink hover:bg-surface-2">
+              <PencilRuler size={13} className="me-auto shrink-0 text-ink-3" />{lengthInput(p.length_mm, units)}<span className="text-[12px] text-ink-3">{units}</span>
               {angled ? <span aria-hidden="true" className="text-[12px] text-ink-3">∠</span> : null}
             </Link>
           </Tip>

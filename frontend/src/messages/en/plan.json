@@ -76,7 +76,9 @@
   "sheetTab": {
     "language": "Sheet language",
     "cutListCsv": "Cut list CSV",
-    "print": "Print or save PDF"
+    "print": "Print or save PDF",
+    "clickHint": "Click a part to see it drawn with its sizes and angles",
+    "showPart": "Show {label} drawn"
   },
   "diagram": {
     "grain": "Grain",

@@ -367,6 +367,14 @@ test("sketch beams: lines drawn as boards, cut where they meet", async ({ page }
   await page.getByRole("link", { name: "Back to Build" }).click();
   await expect(page.getByRole("link", { name: /length 1200 mm, from a sketch/ })).toHaveCount(2);
   await expect(page.getByRole("link", { name: /length 512 mm, from a sketch/ })).toHaveCount(2);
+  // On the shop sheet, a part opens enlarged: drawn, with its sizes.
+  await page.getByRole("tab", { name: "Shop sheet" }).click();
+  await page.getByRole("button", { name: /^Show A\d drawn$/ }).first().click();
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByRole("img")).toBeVisible();
+  await expect(detail).toContainText(/(1200|512) mm/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Build" }).click();
   await page.getByRole("link", { name: /^Sketch 1/ }).first().click();
   await expect(svg.locator("polygon")).toHaveCount(4);
   // A corner's mark steps through the ways its boards meet: each one through, then a miter.

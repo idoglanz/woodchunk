@@ -7,6 +7,7 @@ import { LumberBars } from "@/components/diagrams/lumber";
 import { SheetDiagram, cutText } from "@/components/diagrams/sheet";
 import { usePlanWords } from "@/components/diagrams/words";
 import { useProjectCtx } from "@/components/project/context";
+import { PartDetail } from "@/components/project/part-detail";
 import { useTranslations } from "@/components/project/translations";
 import { Button, Spinner } from "@/components/ui/button";
 import { AsmChip, Ltr, Skeleton } from "@/components/ui/misc";
@@ -35,6 +36,9 @@ export function ShopSheetView() {
   const angled = !!content?.assemblies.some((a) => a.parts.some((pt) => pt.cuts.some((e) => e.miter || e.bevel)));
   const tx = (s: string) => (lang === "en" ? s : tr.data?.[s] ?? s);
   const p = plan.data;
+  /** The part shown enlarged (a row or a piece of a diagram, clicked). */
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedAsm = picked ? content?.assemblies.find((a) => a.parts.some((x) => x.id === picked)) : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -65,7 +69,10 @@ export function ShopSheetView() {
           </header>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-[19px] font-semibold">{t(lang, "parts")}</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[19px] font-semibold">{t(lang, "parts")}</h2>
+              <span className="no-print text-[12px] text-ink-3">{m("sheetTab.clickHint")}</span>
+            </div>
             <table className="w-full border-collapse text-[14px] [&_td:not(:first-child)]:ps-3 [&_th:not(:first-child)]:ps-3">
               <thead>
                 <tr className="text-start text-[12px] text-ink-3">
@@ -84,8 +91,11 @@ export function ShopSheetView() {
                   {a.parts.map((pt, i) => {
                     const it = pt.item_id ? items.get(pt.item_id) : undefined;
                     return (
-                      <tr key={pt.id} className="border-t border-line">
-                        <td className="py-1.5 font-semibold">{a.letter}{i + 1}</td>
+                      <tr key={pt.id} onClick={() => setPicked(pt.id)} className="cursor-pointer border-t border-line hover:bg-surface-2/60 print:hover:bg-transparent">
+                        <td className="py-1.5 font-semibold">
+                          <button type="button" aria-label={m("sheetTab.showPart", { label: `${a.letter}${i + 1}` })} onClick={(e) => { e.stopPropagation(); setPicked(pt.id); }}
+                            className="rounded font-semibold underline decoration-line-strong decoration-dotted underline-offset-4 print:no-underline">{a.letter}{i + 1}</button>
+                        </td>
                         <td className="py-1.5"><bdi>{tx(pt.name) || "—"}</bdi></td>
                         <td className="py-1.5 text-ink-2"><bdi>{it ? (lang === "he" && it.name.he ? it.name.he : it.name.en) : "—"}</bdi></td>
                         <td className="tnum py-1.5 text-end">{pt.qty * a.qty}</td>
@@ -106,7 +116,7 @@ export function ShopSheetView() {
                 <h2 className="text-[19px] font-semibold"><bdi>{lp.name}</bdi></h2>
                 <span className="tnum text-[14px] text-ink-2">{t(lang, "buy")}: <Ltr>{lp.buy.map((b) => `${b.qty} × ${fmtMeters(b.length_mm)}`).join(" · ")}</Ltr></span>
               </div>
-              <LumberBars plan={lp} lang={lang} />
+              <LumberBars plan={lp} lang={lang} onPick={setPicked} />
               <ol className="flex flex-col gap-1 text-[13px]">
                 {lp.patterns.map((pat, i) => (
                   <li key={i} className="tnum flex gap-2">
@@ -143,6 +153,7 @@ export function ShopSheetView() {
               </ul>
             </section>
           ) : null}
+          {pickedAsm && picked ? <PartDetail a={pickedAsm} partId={picked} items={items} content={content} lang={lang} onClose={() => setPicked(null)} /> : null}
           <footer className="text-[12px] text-ink-3">{t(lang, "printed")} {new Date().toLocaleDateString(dateLocale(lang))} · Woodchunk</footer>
         </article>
       )}

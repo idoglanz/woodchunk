@@ -76,7 +76,9 @@
   "sheetTab": {
     "language": "שפת הדף",
     "cutListCsv": "רשימת חיתוך CSV",
-    "print": "הדפסה או שמירה כ־PDF"
+    "print": "הדפסה או שמירה כ־PDF",
+    "clickHint": "לחצו על חלק כדי לראות אותו משורטט עם המידות והזוויות",
+    "showPart": "הצגת {label} משורטט"
   },
   "diagram": {
     "grain": "כיוון סיבים",

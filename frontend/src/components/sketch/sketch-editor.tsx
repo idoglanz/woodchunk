@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Circle, Hammer, Maximize, RectangleHorizontal, Rows3, MousePointer2, PenLine, Redo2, Ruler, RulerDimensionLine, SquareDashed, Spline, Square, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Circle, Hammer, Maximize, RectangleHorizontal, Rows3, MousePointer2, PenLine, Redo2, Ruler, RulerDimensionLine, SquareDashed, Spline, Square, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
 import { useEditor } from "@/lib/editor";
 import { sectionOf } from "@/lib/frame/parts";
 import { useMediaQuery } from "@/lib/focus";
-import { acting, addDimension, addRelation, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
+import { acting, addDimension, addRelation, connected, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
 import { useCatalog, useItemMap } from "@/lib/queries";
 import { lastBeamItem, nextJoint, pruneJoints, setBeams, setJoint, solveBeams, type BeamJoint, type BeamResult } from "@/lib/sketch/beams";
 import { partLabels, partLines, syncParts } from "@/lib/sketch/parts";
@@ -365,7 +365,9 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
   const selectedLines = sel.filter((x) => { const s = sk.shapes.find((y) => y.id === x); return s?.kind === "line" && !s.construction; });
   const content = useEditor((s) => s.content);
   const labels = useMemo(() => (content ? partLabels(content, sk.id) : new Map<string, { label: string; letter: string; name: string }>()), [content, sk.id]);
-  const [making, setMaking] = useState(false);
+  /** The lines the Make parts dialog is open for (the selection's, or every line not yet a part). */
+  const [making, setMaking] = useState<string[] | null>(null);
+  const [folds, setFolds] = useFolds();
   const [repeating, setRepeating] = useState(false);
   const selectedShapes = sel.filter((x) => sk.shapes.some((s) => s.id === x));
   const allHelpers = selectedShapes.length > 0 && selectedShapes.every((x) => sk.shapes.find((s) => s.id === x)?.construction);
@@ -430,7 +432,7 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
                 </Button>
               ) : null}
               {selectedLines.length && selectedLines.some((l) => !labels.has(l)) ? (
-                <Button size="sm" icon={<Hammer size={14} />} onClick={() => setMaking(true)}>{partLines(sk, selectedLines).length > 1 ? t("editor.makeParts") : t("editor.makePart")}</Button>
+                <Button size="sm" icon={<Hammer size={14} />} onClick={() => setMaking(partLines(sk, selectedLines))}>{partLines(sk, selectedLines).length > 1 ? t("editor.makeParts") : t("editor.makePart")}</Button>
               ) : null}
               {dim ? <Button size="sm" variant="primary" icon={<Ruler size={14} />} title="D" onClick={() => onDimension(dim.kind, dim.refs)}>{dim.kind === "angle" ? t("editor.angle") : t("editor.dimension")}<span className="hidden text-[11px] font-medium opacity-60 lg:inline">D</span></Button> : null}
               {options.map((o) => (
@@ -443,8 +445,9 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
         </section>
       ) : null}
 
-      <section aria-label={t("editor.dimensions")} className="px-4 py-3">
-        <h2 className="mb-1 text-[13px] font-semibold text-ink-2">{t("editor.dimensions")}</h2>
+      <PartsSection sk={sk} labels={labels} canDraw={canDraw} onMake={setMaking} />
+
+      <Fold title={t("editor.dimensions")} count={dims.length} open={folds.dims} onToggle={() => setFolds({ dims: !folds.dims })}>
         {!dims.length ? <p className="text-[13px] text-ink-3">{canDraw ? t("editor.noDimsDraw") : t("editor.noDims")}</p> : null}
         <ul className="flex flex-col">
           {dims.map((c) => (
@@ -453,11 +456,11 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
               onDelete={canDraw ? () => editSketch((d) => deleteItems(d, [c.id])) : undefined} />
           ))}
         </ul>
-      </section>
+      </Fold>
 
       {relations.length ? (
-        <section aria-label={t("editor.relations")} className="border-t border-line px-4 py-3">
-          <h2 className="mb-1 text-[13px] font-semibold text-ink-2">{t("editor.relations")}</h2>
+        <Fold title={t("editor.relations")} count={relations.length} open={folds.relations} onToggle={() => setFolds({ relations: !folds.relations })} divider
+          warn={relations.some((c) => status.conflicts.includes(c.id))}>
           <ul className="flex flex-col">
             {relations.map((c) => (
               <li key={c.id} className={cn("group flex min-h-9 items-center gap-2 rounded-lg px-1 text-[14px]", ui.selected.includes(c.id) && "bg-accent-soft")}
@@ -468,16 +471,92 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
               </li>
             ))}
           </ul>
-        </section>
+        </Fold>
       ) : null}
 
-      {making ? <MakeParts sk={sk} lines={partLines(sk, selectedLines)} boards={beams.shapes} open={making} onOpenChange={setMaking} /> : null}
+      {making ? <MakeParts sk={sk} lines={making} boards={beams.shapes} open onOpenChange={(o) => { if (!o) setMaking(null); }} /> : null}
       {repeating ? <RepeatDialog sk={sk} ids={selectedShapes} open={repeating} onOpenChange={setRepeating} onApply={(fn) => editSketch(fn)} /> : null}
       <div className="mt-auto border-t border-line px-4 py-3">
         <Switch checked={ui.showAll} onChange={(v) => ui.set({ showAll: v })} label={t("editor.showAll")} description={t("editor.showAllHint")} />
         {!canDraw && !readOnly ? <p className="mt-3 text-[13px] text-ink-2">{t("editor.smallScreen")}</p> : null}
       </div>
     </div>
+  );
+}
+
+const FOLDS_KEY = "wc.sketch.folds";
+
+/** Which lists in the side panel are open: dimensions open, relations closed, until changed (kept per browser). */
+function useFolds(): [{ dims: boolean; relations: boolean }, (patch: Partial<{ dims: boolean; relations: boolean }>) => void] {
+  const [folds, setFolds] = useState(() => {
+    const start = { dims: true, relations: false };
+    try { return { ...start, ...JSON.parse(localStorage.getItem(FOLDS_KEY) || "{}") }; } catch { return start; }
+  });
+  const set = (patch: Partial<typeof folds>) => setFolds((f: typeof folds) => {
+    const next = { ...f, ...patch };
+    try { localStorage.setItem(FOLDS_KEY, JSON.stringify(next)); } catch {}
+    return next;
+  });
+  return [folds, set];
+}
+
+/** A list in the side panel that opens and closes from its heading. */
+function Fold({ title, count, open, onToggle, warn, divider, children }: {
+  title: string; count: number; open: boolean; onToggle: () => void; warn?: boolean; divider?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title} className={cn("px-4 py-3", divider && "border-t border-line")}>
+      <h2>
+        <button type="button" aria-expanded={open} onClick={onToggle}
+          className="-mx-1 flex w-[calc(100%+8px)] items-center gap-1.5 rounded-lg px-1 py-0.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+          <ChevronRight size={14} className={cn("transition-transform rtl:-scale-x-100", open && "rotate-90")} />
+          {title}
+          {count ? <span className={cn("tnum ms-auto text-[12px] font-medium", warn ? "text-kerf" : "text-ink-3")}>{count}</span> : null}
+        </button>
+      </h2>
+      {open ? <div className="mt-1">{children}</div> : null}
+    </section>
+  );
+}
+
+/**
+ * The sketch's parts: how many of its lines are cut as parts, and a way to make parts of the rest
+ * (selecting lines and pressing Make parts does the same for just those).
+ */
+function PartsSection({ sk, labels, canDraw, onMake }: {
+  sk: Sketch; labels: Map<string, { label: string; letter: string; name: string }>; canDraw: boolean; onMake: (lines: string[]) => void;
+}) {
+  const t = useTranslations("sketch.editor");
+  const { id: projectId } = useProjectCtx();
+  const drawn = sk.shapes.filter((s) => s.kind === "line" && !s.construction).map((s) => s.id);
+  const done = drawn.filter((l) => labels.has(l));
+  // A plain rectangle is one part cut to one of its sides: the other three are covered by it.
+  const covered = new Set(done);
+  for (const l of done) {
+    const loop = connected(sk, l);
+    if (loop.length === 4 && partLines(sk, loop).length === 1) loop.forEach((x) => covered.add(x));
+  }
+  const chips = new Map(done.map((l) => [labels.get(l)!.label, labels.get(l)!.letter]));
+  const pieces = partLines(sk, drawn.filter((l) => !covered.has(l)));
+  if (!drawn.length || (!canDraw && !done.length)) return null;
+  return (
+    <section aria-label={t("parts")} className="flex flex-col gap-2 border-b border-line px-4 py-3">
+      <div className="flex items-center gap-2">
+        <h2 className="text-[13px] font-semibold text-ink-2">{t("parts")}</h2>
+        {done.length ? <Link href={`/projects/${projectId}/build`} className="ms-auto text-[13px] font-medium text-info">{t("openBuild")}</Link> : null}
+      </div>
+      {done.length ? (
+        <p className="flex flex-wrap items-center gap-1">
+          {[...chips].map(([label, letter]) => <AsmChip key={label} letter={letter}>{label}</AsmChip>)}
+        </p>
+      ) : null}
+      <p className="text-[13px] text-ink-2">{!done.length ? t("partsNone") : pieces.length ? t("partsSome", { n: covered.size, total: drawn.length }) : t("partsAll")}</p>
+      {canDraw && pieces.length ? (
+        <Button size="sm" variant={done.length ? "secondary" : "primary"} icon={<Hammer size={14} />} className="self-start" onClick={() => onMake(pieces)}>
+          {t("makeFromSketch", { n: pieces.length })}
+        </Button>
+      ) : null}
+    </section>
   );
 }
 

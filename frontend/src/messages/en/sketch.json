@@ -309,7 +309,13 @@
     "for": "For",
     "assemblyAria": "Assembly this sketch is for",
     "noAssembly": "No assembly",
-    "assembly": "Assembly"
+    "assembly": "Assembly",
+    "parts": "Parts",
+    "openBuild": "Open in Build",
+    "partsNone": "Turn the drawing's lines into parts for the cut list. To pick some, select them and press Make parts.",
+    "partsSome": "{n} of {total} lines are parts.",
+    "partsAll": "Every line is a part.",
+    "makeFromSketch": "Make {n, plural, one {a part} other {# parts}} from the sketch"
   },
   "canvas": {
     "aria": "Sketch",

@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, Circle, Hammer, Maximize, Rows3, MousePointer2, PenLine, Redo2, Ruler, RulerDimensionLine, SquareDashed, Spline, Square, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Circle, Hammer, Maximize, RectangleHorizontal, Rows3, MousePointer2, PenLine, Redo2, Ruler, RulerDimensionLine, SquareDashed, Spline, Square, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useProjectCtx } from "@/components/project/context";
 import { SaveIndicator } from "@/components/project/workspace";
+import { BeamPanel } from "@/components/sketch/beam-panel";
 import { DimensionInput, fmt, SketchCanvas } from "@/components/sketch/canvas";
 import { GridControl } from "@/components/sketch/grid-control";
 import { MakeParts } from "@/components/sketch/make-parts";
@@ -14,13 +15,17 @@ import { RELATION_KEYS, ShortcutsHelp } from "@/components/sketch/shortcuts";
 import { Button, IconButton } from "@/components/ui/button";
 import { Switch } from "@/components/ui/field";
 import { AsmChip, EmptyState, Ltr } from "@/components/ui/misc";
+import type { CatalogItem } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { useEditor } from "@/lib/editor";
+import { sectionOf } from "@/lib/frame/parts";
 import { useMediaQuery } from "@/lib/focus";
 import { acting, addDimension, addRelation, constraintName, deleteItems, dimensionFor, dimensionValue, isDimension, itemNames, movable, pointAt, relationOptions, setConstruction, setDimension, take, type RelationOption } from "@/lib/sketch/model";
+import { useCatalog, useItemMap } from "@/lib/queries";
+import { lastBeamItem, setBeams, solveBeams, type BeamResult } from "@/lib/sketch/beams";
 import { partLabels, partLines, syncParts } from "@/lib/sketch/parts";
 import { solve } from "@/lib/sketch/solve";
-import { isBuiltIn, isMid, type Constraint, type Sketch } from "@/lib/sketch/types";
+import { isBuiltIn, isMid, type Constraint, type Line, type Sketch } from "@/lib/sketch/types";
 import { useSketchUI, type Tool } from "@/lib/sketch/ui";
 import { fit, measured, readings, type View } from "@/lib/sketch/view";
 import { toast } from "@/lib/toast";
@@ -76,6 +81,14 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
   const content = useEditor((s) => s.content);
   const parts = useMemo(() => (content ? partLabels(content, sk.id) : new Map<string, { label: string; letter: string; name: string }>()), [content, sk.id]);
   const shown = useMemo(() => (ui.drag ? solve(sk, { drag: ui.drag, quick: true }).sketch : sk), [sk, ui.drag]);
+  // Beams are drawn as boards: their profiles come from the catalog (bars only).
+  const catalog = useCatalog({ kind: "lumber" });
+  const byId = useItemMap(catalog.data, sk.shapes.map((s) => (s.kind === "line" ? s.beam?.item_id : null)));
+  const bars = useMemo(() => (catalog.data ?? []).filter((i) => sectionOf(i)), [catalog.data]);
+  const beams = useMemo(() => solveBeams(shown, byId), [shown, byId]);
+  const steel = useMemo(() => new Set([...byId.values()].filter((i) => i.material === "steel").map((i) => i.id)), [byId]);
+  /** Selected lines that wait for a material to become beams (no beam in the sketch to copy yet). */
+  const [beamPending, setBeamPending] = useState("");
 
   // The canvas fills its box; the view starts fitted to the sketch.
   const box = useRef<HTMLDivElement>(null);
@@ -152,6 +165,18 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
     editSketch((d) => setConstruction(d, ids, on));
   }, [sk, editSketch]);
 
+  /** Selected lines to beams (with the sketch's last beam material), or all back to lines if they all are. */
+  const toggleBeams = useCallback(() => {
+    const sel = acting(useSketchUI.getState().selected);
+    const lines = sk.shapes.filter((s): s is Line => sel.includes(s.id) && s.kind === "line" && !s.construction);
+    if (!lines.length) return;
+    if (lines.every((l) => l.beam)) { editSketch((d) => setBeams(d, lines.map((l) => l.id), null)); return; }
+    const item = lastBeamItem(sk);
+    const fresh = lines.filter((l) => !l.beam).map((l) => l.id);
+    if (item) editSketch((d) => setBeams(d, fresh, { item_id: item }));
+    else setBeamPending(sel.join());
+  }, [sk, editSketch]);
+
   const [help, setHelp] = useState(false);
 
   // Keyboard shortcuts (the list is in shortcuts.tsx, behind the keyboard button and ?).
@@ -201,6 +226,7 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
         return;
       }
       if (key === "x") { toggleConstruction(); return; }
+      if (key === "b") { toggleBeams(); return; }
       if (key === "d" && s.tool === "select" && s.selected.length) {
         // D on a selection dimensions it, if it's something that has a size.
         const dim = dimensionFor(sk, acting(s.selected));
@@ -211,14 +237,14 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canDraw, deleteSelected, onDimension, sk, relate, nudge, fitView, updateView, toggleConstruction, t]);
+  }, [canDraw, deleteSelected, onDimension, sk, relate, nudge, fitView, updateView, toggleConstruction, toggleBeams, t]);
 
   return (
     <div className="flex h-[calc(100dvh-52px)] flex-col md:flex-row">
       <div className="relative min-h-[46dvh] min-w-0 flex-1" ref={box}>
         {view && size.w ? (
           <SketchCanvas sketch={shown} status={status} canDraw={canDraw} canType={canType} units={units} view={view} setView={updateView} size={size}
-            onEdit={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onFit={fitView} parts={parts} />
+            onEdit={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onFit={fitView} parts={parts} beams={beams.shapes} steel={steel} />
         ) : null}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
           <Link href={`/projects/${projectId}/build`} aria-label={t("editor.backToBuild")}
@@ -252,7 +278,7 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
         className="flex max-h-[54dvh] w-full shrink-0 flex-col overflow-y-auto border-t border-line bg-surface md:max-h-none md:w-[340px] md:border-s md:border-t-0">
         <Details sk={sk} status={status} readOnly={readOnly} canDraw={canDraw} units={units}
           editSketch={editSketch} onSetDimension={onSetDimension} onDimension={onDimension} onRelate={relate} onDelete={deleteSelected}
-          onConstruction={toggleConstruction} />
+          onConstruction={toggleConstruction} beams={beams} bars={bars} onBeams={toggleBeams} beamPending={beamPending} />
       </aside>
     </div>
   );
@@ -308,7 +334,7 @@ function ToolHint({ sketch: sk, empty, units, onDimension }: {
   );
 }
 
-function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimension, onDimension, onRelate, onDelete, onConstruction }: {
+function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimension, onDimension, onRelate, onDelete, onConstruction, beams, bars, onBeams, beamPending }: {
   sk: Sketch; status: ReturnType<typeof solve>; readOnly: boolean; canDraw: boolean; units: Units;
   editSketch: (fn: (d: Sketch) => void, key?: string) => void;
   onSetDimension: (id: string, v: number) => void;
@@ -316,6 +342,10 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
   onRelate: (o: RelationOption) => void;
   onDelete: () => void;
   onConstruction: () => void;
+  beams: BeamResult;
+  bars: CatalogItem[];
+  onBeams: () => void;
+  beamPending: string;
 }) {
   const ui = useSketchUI();
   const t = useTranslations("sketch");
@@ -333,6 +363,8 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
   const [repeating, setRepeating] = useState(false);
   const selectedShapes = sel.filter((x) => sk.shapes.some((s) => s.id === x));
   const allHelpers = selectedShapes.length > 0 && selectedShapes.every((x) => sk.shapes.find((s) => s.id === x)?.construction);
+  const anyBeam = selectedLines.some((x) => (sk.shapes.find((s) => s.id === x) as Line).beam);
+  const showBeam = selectedLines.length > 0 && (anyBeam || beamPending === sel.join());
   const edit = useEditor((s) => s.edit);
   /** The part keeps its length, and no longer follows the line. */
   const unlink = (line: string) => edit((c) => {
@@ -373,6 +405,7 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
               </p>
             );
           })() : null}
+          {showBeam ? <BeamPanel sk={sk} lines={selectedLines} items={bars} shapes={beams.shapes} units={units} editSketch={editSketch} /> : null}
           {options.length || dim || selectedShapes.length ? (
             <div className="flex flex-wrap gap-1.5">
               {selectedShapes.length ? <Button size="sm" icon={<Rows3 size={14} />} onClick={() => setRepeating(true)}>{t("editor.repeat")}</Button> : null}
@@ -380,6 +413,11 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
                 <Button size="sm" icon={<SquareDashed size={14} />} aria-pressed={allHelpers} onClick={onConstruction}
                   title={allHelpers ? t("editor.backToDrawing") : t("editor.helperTitle")}>
                   {allHelpers ? t("editor.makeDrawing") : t("editor.helperLine")}<span className="hidden text-[11px] font-medium text-ink-3 lg:inline">X</span>
+                </Button>
+              ) : null}
+              {selectedLines.length && !showBeam ? (
+                <Button size="sm" icon={<RectangleHorizontal size={14} />} onClick={onBeams} title={t("beam.buttonTitle")}>
+                  {t("beam.button")}<span className="hidden text-[11px] font-medium text-ink-3 lg:inline">B</span>
                 </Button>
               ) : null}
               {selectedLines.length && selectedLines.some((l) => !labels.has(l)) ? (

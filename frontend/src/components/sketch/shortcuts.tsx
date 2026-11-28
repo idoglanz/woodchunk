@@ -34,7 +34,7 @@ const GROUPS: { title: keyof Messages["sketch"]["shortcuts"]["groups"]; rows: Ro
       [["1200x600", "Enter"], "rectSize"],
       [["Esc"], "esc"],
       [["G"], "snap"], [["Alt", { word: "click" }], "noSnap"],
-      [["X"], "helpers"],
+      [["X"], "helpers"], [["B"], "beams"],
     ],
   },
   {

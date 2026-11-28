@@ -7,6 +7,7 @@ import { AsmChip } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { useEditor } from "@/lib/editor";
 import type { Translator } from "@/lib/lang";
+import { beamAt, type BeamShape } from "@/lib/sketch/beams";
 import { acting, addArc, addCircle, addConstraint, addLine, addPoint, addRectangle, connected, cornerSide, deleteItems, dimensionFor, isDimension, mergePoints, movable, pointAt, round, take } from "@/lib/sketch/model";
 import { LIMIT, solve, type SolveResult, type V2 } from "@/lib/sketch/solve";
 import { AXES, baseOf, isMid, midOf, ORIGIN, X_AXIS, Y_AXIS, type Constraint, type Sketch } from "@/lib/sketch/types";
@@ -40,6 +41,10 @@ export type CanvasProps = {
   onFit: () => void;
   /** Lines cut as parts: their part's label ("B3"), by line id. */
   parts: Map<string, { label: string; letter: string; name: string }>;
+  /** Lines drawn as beams: each one's board, by line id. */
+  beams: Map<string, BeamShape>;
+  /** Catalog items that are steel (their boards are drawn grey). */
+  steel: Set<string>;
 };
 
 type Gesture =
@@ -66,6 +71,8 @@ export function SketchCanvas(props: CanvasProps) {
     return [e.clientX - r.left, e.clientY - r.top];
   };
   const grid = gridOf(view.scale, ui.grid);
+  /** What's under the pointer: a point or shape, else the beam whose board it's on. */
+  const hitAt = (at: V2): string | null => hitTest(sk, at, HIT_PX * px) ?? beamAt(props.beams, at);
   const onGrid = (v: number) => Math.round(v / grid.snap) * grid.snap;
   /**
    * Where a click or drag lands: a point (the origin, a line's midpoint) near it to attach to,
@@ -136,7 +143,7 @@ export function SketchCanvas(props: CanvasProps) {
     const at = toWorld(s);
     if (e.button === 1 || !canDraw || space.current) { gesture.current = { kind: "pan", start: s, view }; return; }
     if (ui.tool === "select") {
-      const hit = hitTest(sk, at, HIT_PX * px);
+      const hit = hitAt(at);
       // Empty space: a click clears the selection, a drag pans.
       if (!hit) { gesture.current = { kind: "click", start: s }; return; }
       if (!e.shiftKey && !ui.selected.includes(hit)) ui.select([hit]);
@@ -188,7 +195,7 @@ export function SketchCanvas(props: CanvasProps) {
     if (e.pointerType !== "touch") {
       const drawing = ["line", "rect", "circle", "arc"].includes(ui.tool);
       const snap = drawing ? snapAt(at, undefined, e.altKey) : null;
-      setHover({ at: snap?.at ?? at, item: drawing ? null : hitTest(sk, at, HIT_PX * px), snap: snap?.point ?? snap?.axis ?? null });
+      setHover({ at: snap?.at ?? at, item: drawing ? null : hitAt(at), snap: snap?.point ?? snap?.axis ?? null });
     }
   }
 
@@ -237,19 +244,19 @@ export function SketchCanvas(props: CanvasProps) {
   function click(at: V2, shift: boolean, alt = false) {
     const { tool, anchors, picks, selected } = useSketchUI.getState();
     if (tool === "select") {
-      const hit = hitTest(sk, at, HIT_PX * px);
+      const hit = hitAt(at);
       if (!hit) ui.select([]);
       else ui.select(shift ? (selected.includes(hit) ? selected.filter((x) => x !== hit) : [...selected, hit]) : [hit]);
       return;
     }
     if (tool === "measure") {
       // One thing, then a second (the distance or angle between); a third starts over.
-      const hit = hitTest(sk, at, HIT_PX * px);
+      const hit = hitAt(at);
       ui.set({ picks: !hit ? [] : picks.includes(hit) ? picks : picks.length >= 2 ? [hit] : [...picks, hit] });
       return;
     }
     if (tool === "dimension") {
-      const hit = hitTest(sk, at, HIT_PX * px);
+      const hit = hitAt(at);
       if (!hit) {
         const single = dimensionFor(sk, acting(picks));
         if (single && picks.length === 1) props.onDimension(single.kind, single.refs);
@@ -454,7 +461,7 @@ export function SketchCanvas(props: CanvasProps) {
         onDoubleClick={(e) => {
           // Double-click a shape: select everything joined to it (all four sides of a rectangle).
           if (ui.tool !== "select" || !canDraw) return;
-          const hit = hitTest(sk, toWorld(local(e)), HIT_PX * px);
+          const hit = hitAt(toWorld(local(e)));
           const group = hit ? connected(sk, hit) : [];
           if (group.length) ui.select(e.shiftKey ? [...new Set([...ui.selected, ...group])] : group);
         }}>
@@ -465,6 +472,12 @@ export function SketchCanvas(props: CanvasProps) {
           {lit.has(Y_AXIS) || hover?.snap === Y_AXIS ? <path d={`M${origin[0]},0V${size.h}`} stroke="var(--accent)" strokeWidth={5} opacity={0.6} /> : null}
           <path d={`M0,${origin[1]}H${size.w}M${origin[0]},0V${size.h}`} stroke="var(--ink-3)" strokeWidth={1} strokeDasharray="8 4 2 4" opacity={0.7} />
         </g>
+        {/* Beams as boards, under their lines (the line stays: it's what the dimensions are on). */}
+        {[...props.beams.values()].map((b) => (
+          <polygon key={`beam-${b.line}`} points={b.outline.map((p) => toScreen(p).join(",")).join(" ")}
+            fill={props.steel.has(b.item_id) ? "var(--steel-3d)" : "var(--wood-3d)"} fillOpacity={0.8}
+            stroke={lit.has(b.line) ? "var(--accent)" : "var(--edge-3d)"} strokeWidth={lit.has(b.line) ? 3 : 1} strokeLinejoin="round" />
+        ))}
         {sk.shapes.map((s) => {
           const color = tone(s.id);
           const on = lit.has(s.id);

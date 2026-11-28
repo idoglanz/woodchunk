@@ -3243,6 +3243,46 @@ export interface components {
              */
             construction: boolean;
         };
+        /**
+         * SketchBeam
+         * @description A line drawn as a board or bar of a catalog profile: its width shows, joints are worked out.
+         */
+        "SketchBeam-Input": {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Side
+             * @default auto
+             * @enum {string}
+             */
+            side: "auto" | "center" | "left" | "right";
+            /**
+             * Face
+             * @default edge
+             * @enum {string}
+             */
+            face: "edge" | "flat";
+        };
+        /**
+         * SketchBeam
+         * @description A line drawn as a board or bar of a catalog profile: its width shows, joints are worked out.
+         */
+        "SketchBeam-Output": {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Side
+             * @default auto
+             * @enum {string}
+             */
+            side: "auto" | "center" | "left" | "right";
+            /**
+             * Face
+             * @default edge
+             * @enum {string}
+             */
+            face: "edge" | "flat";
+        };
         /** SketchCircle */
         "SketchCircle-Input": {
             /** Id */
@@ -3341,6 +3381,7 @@ export interface components {
              * @default false
              */
             construction: boolean;
+            beam?: components["schemas"]["SketchBeam-Input"] | null;
         };
         /** SketchLine */
         "SketchLine-Output": {
@@ -3360,6 +3401,7 @@ export interface components {
              * @default false
              */
             construction: boolean;
+            beam: components["schemas"]["SketchBeam-Output"] | null;
         };
         /**
          * SketchLink

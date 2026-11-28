@@ -311,3 +311,50 @@ test("sketch to parts: slats repeated with even gaps, cut as parts that follow t
   await page.getByRole("link", { name: /^Sketch 1/ }).first().click();
   await expect(page.getByLabel("Assembly this sketch is for")).toHaveValue(/.+/);
 });
+
+test("sketch beams: lines drawn as boards, cut where they meet", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "drawing needs a bigger screen");
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(`e2e-beams-${Date.now()}@test.dev`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "New project" }).first().click();
+  await page.getByRole("button", { name: "Blank" }).click();
+  await page.getByLabel("Name").fill("E2E beams");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "New sketch" }).click();
+
+  const svg = page.getByRole("img", { name: "Sketch" });
+  const box = (await svg.boundingBox())!;
+  // A 1200 × 600 frame from the origin.
+  await page.keyboard.press("r");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 - 80);
+  await page.keyboard.type("1200x600");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("f");
+  await page.keyboard.press("v");
+
+  // All four sides as beams: the first one needs a material.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("b");
+  await page.getByRole("button", { name: "Beam material" }).click();
+  await page.getByLabel("Search catalog").fill("44 100 rough");
+  await page.getByLabel("Search catalog").press("Enter");
+  await expect(svg.locator("polygon")).toHaveCount(4);
+
+  // On edge (44 across), inside the frame: the long sides run through, the short ones fit between.
+  const pts = await svg.evaluate((el) => [...el.querySelectorAll("circle")].filter((c) => c.getAttribute("r") === "3.2")
+    .map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]));
+  const left = Math.min(...pts.map((p) => p[0]));
+  const [top, bottom] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+  await page.mouse.click(box.x + left, box.y + (top + bottom) / 2);
+  const panel = page.getByRole("region", { name: "Selection" });
+  await expect(panel).toContainText("Cut 512 mm");
+  // Flat shows the 100 face; the length between the rails stays the same.
+  await panel.getByRole("tab", { name: "Flat" }).click();
+  await expect(panel).toContainText("100 × 44 mm");
+  await expect(panel).toContainText("Cut 512 mm");
+  // Back to a line: three boards left.
+  await panel.getByRole("button", { name: "Back to a line" }).click();
+  await expect(svg.locator("polygon")).toHaveCount(3);
+});

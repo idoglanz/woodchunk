@@ -76,7 +76,7 @@ export function addConstraint(sk: Sketch, kind: ConstraintKind, refs: string[], 
 const SNAP_ANGLE = (2 * Math.PI) / 180;
 
 export function addLine(sk: Sketch, a: string, b: string, auto = true): string {
-  const line: Shape = { id: id(), kind: "line", a, b, construction: false };
+  const line: Shape = { id: id(), kind: "line", a, b, construction: false, beam: null };
   sk.shapes.push(line);
   if (auto) {
     const [pa, pb] = [pointAt(sk, a), pointAt(sk, b)];
@@ -193,7 +193,11 @@ export function connected(sk: Sketch, id: string): string[] {
 
 /** Make shapes helpers (construction: a centre line, a diagonal), or drawing again. */
 export function setConstruction(sk: Sketch, ids: string[], on: boolean) {
-  for (const s of sk.shapes) if (ids.includes(s.id)) s.construction = on;
+  for (const s of sk.shapes) {
+    if (!ids.includes(s.id)) continue;
+    s.construction = on;
+    if (on && s.kind === "line") s.beam = null; // a helper isn't a board
+  }
 }
 
 /** Copy solved positions and radii into the sketch. */

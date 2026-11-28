@@ -8267,6 +8267,80 @@
     "title": "SketchArc",
     "description": "Centre, start and end, counter-clockwise from start to end."
    },
+   "SketchBeam-Input": {
+    "properties": {
+     "item_id": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Item Id"
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "center",
+       "left",
+       "right"
+      ],
+      "title": "Side",
+      "default": "auto"
+     },
+     "face": {
+      "type": "string",
+      "enum": [
+       "edge",
+       "flat"
+      ],
+      "title": "Face",
+      "default": "edge"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_id"
+    ],
+    "title": "SketchBeam",
+    "description": "A line drawn as a board or bar of a catalog profile: its width shows, joints are worked out."
+   },
+   "SketchBeam-Output": {
+    "properties": {
+     "item_id": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Item Id"
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "center",
+       "left",
+       "right"
+      ],
+      "title": "Side",
+      "default": "auto"
+     },
+     "face": {
+      "type": "string",
+      "enum": [
+       "edge",
+       "flat"
+      ],
+      "title": "Face",
+      "default": "edge"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_id",
+     "side",
+     "face"
+    ],
+    "title": "SketchBeam",
+    "description": "A line drawn as a board or bar of a catalog profile: its width shows, joints are worked out."
+   },
    "SketchCircle-Input": {
     "properties": {
      "id": {
@@ -8536,6 +8610,16 @@
       "type": "boolean",
       "title": "Construction",
       "default": false
+     },
+     "beam": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SketchBeam-Input"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -8572,6 +8656,16 @@
       "type": "boolean",
       "title": "Construction",
       "default": false
+     },
+     "beam": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SketchBeam-Output"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -8580,7 +8674,8 @@
      "kind",
      "a",
      "b",
-     "construction"
+     "construction",
+     "beam"
     ],
     "title": "SketchLine"
    },

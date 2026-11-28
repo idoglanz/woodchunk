@@ -222,7 +222,8 @@
       "showAll": "Show all measurements (and the angles where lines meet)",
       "undo": "Undo",
       "redo": "Redo",
-      "list": "This list"
+      "list": "This list",
+      "beams": "Selected lines to beams and back"
     }
   },
   "tools": {
@@ -349,5 +350,29 @@
     "nowFor": "now for",
     "footnote": "Sketches whose lines are parts here show on the card too."
   },
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "beam": {
+    "button": "Beam",
+    "buttonTitle": "Draw the selected lines as boards, with their width (B)",
+    "title": "Beam",
+    "material": "Material",
+    "materialAria": "Beam material",
+    "choose": "Choose what the beam is cut from.",
+    "face": "Face",
+    "edge": "On edge",
+    "flat": "Flat",
+    "side": "Board",
+    "auto": "Auto",
+    "center": "Centred",
+    "oneSide": "One side",
+    "flip": "Other side",
+    "autoHint": "Inside a closed shape; centred on a line on its own.",
+    "size": "<m>{w} × {t} mm</m> (across the drawing × thick)",
+    "cut": "Cut <m>{lp}</m> · short <m>{sp}</m>",
+    "cutSquare": "Cut <m>{lp}</m>",
+    "ends": "Ends: {a} and {b}",
+    "square": "square",
+    "remove": "Back to a line",
+    "unknown": "Its material isn't in the catalog any more, so it's drawn as a line."
+  }
 }

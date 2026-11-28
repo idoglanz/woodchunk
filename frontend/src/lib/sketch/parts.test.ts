@@ -1,8 +1,9 @@
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
-import type { ProjectContent } from "@/lib/api/client";
+import type { CatalogItem, ProjectContent } from "@/lib/api/client";
 import { en } from "@/messages";
 import { addConstraint, addLine, addPoint, addRectangle, connected, deleteItems, newSketch, setDimension } from "./model";
+import { setBeams, solveBeams } from "./beams";
 import { lineLength, partLabels, partLines, sketchesOf, syncParts } from "./parts";
 
 const t = createTranslator({ locale: "en", messages: en, namespace: "sketch" });
@@ -68,5 +69,53 @@ describe("sketch lines as parts", () => {
     const z = [addPoint(sk, [0, 2000]), addPoint(sk, [100, 2100]), addPoint(sk, [200, 2000]), addPoint(sk, [300, 2100]), addPoint(sk, [400, 2000])];
     const zig = z.slice(1).map((p, i) => addLine(sk, z[i], p, false));
     expect(partLines(sk, zig)).toHaveLength(4);
+  });
+
+  describe("beams as parts", () => {
+    const WOOD = { id: "w", kind: "lumber", width_mm: 50, thickness_mm: 25, profile: null } as unknown as CatalogItem;
+    const boards = (sk: Parameters<typeof solveBeams>[0]) => solveBeams(sk, new Map([["w", WOOD]])).shapes;
+    /** The rail and a post standing at its end, both beams (flat: 50 across), the rail through. */
+    function framed() {
+      const { content, sk, rail, len } = project();
+      const end = (sk.shapes.find((x) => x.id === rail) as { b: string }).b;
+      const post = addLine(sk, end, addPoint(sk, [800, 600]));
+      setBeams(sk, [rail, post], { item_id: "w", face: "flat" });
+      return { content, sk, rail, len, post };
+    }
+
+    it("cuts a beam's part as its board: long point, short point, ends and material", () => {
+      const { content, sk } = framed();
+      syncParts(content, sk.id, boards);
+      const p = content.assemblies[0].parts[0];
+      expect(p).toMatchObject({ length_mm: 800, short_mm: 800, item_id: "w" });
+      expect(p.cuts).toEqual([{ miter: 0, bevel: 0 }, { miter: 0, bevel: 0 }]);
+    });
+
+    it("keeps a beam's part as it was where boards can't be worked out", () => {
+      const { content, sk, len } = framed();
+      syncParts(content, sk.id, boards);
+      expect(setDimension(sk, len.id, 950).ok).toBe(true);
+      syncParts(content, sk.id); // a merge, say: no catalog at hand
+      expect(content.assemblies[0].parts[0].length_mm).toBe(800);
+      syncParts(content, sk.id, boards);
+      expect(content.assemblies[0].parts[0].length_mm).toBe(950);
+    });
+
+    it("loses its angles when the beam is a line again", () => {
+      const { content, sk, rail } = framed();
+      const p = content.assemblies[0].parts[0];
+      p.cuts = [{ miter: 14, bevel: 0 }, { miter: 0, bevel: 0 }];
+      p.short_mm = 780;
+      setBeams(sk, [rail], null);
+      syncParts(content, sk.id, boards);
+      expect(p).toMatchObject({ length_mm: 800, short_mm: null, cuts: [] });
+    });
+
+    it("makes a part of each beam in a closed shape", () => {
+      const sk = newSketch([], t);
+      const rect = addRectangle(sk, addPoint(sk, [0, 0]), [600, 45]);
+      setBeams(sk, rect, { item_id: "w" });
+      expect(partLines(sk, rect)).toHaveLength(4);
+    });
   });
 });

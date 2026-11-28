@@ -235,7 +235,8 @@
     "chooseHardware": "בחירה או הקלדה של פרזול",
     "hardwareQty": "כמות פרזול",
     "priceEach": "מחיר ליחידה",
-    "removeHardware": "הסרת פרזול"
+    "removeHardware": "הסרת פרזול",
+    "materialFromBeam": "קורה ב־{sketch}: את החומר משנים שם"
   },
   "picker": {
     "noGrain": "ללא כיוון סיבים",

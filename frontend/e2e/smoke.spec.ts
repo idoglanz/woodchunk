@@ -354,6 +354,18 @@ test("sketch beams: lines drawn as boards, cut where they meet", async ({ page }
   await panel.getByRole("tab", { name: "Flat" }).click();
   await expect(panel).toContainText("100 × 44 mm");
   await expect(panel).toContainText("Cut 512 mm");
+
+  // The boards as parts, each from its own material: rails 1200, sides 512 between them.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Make parts" }).click();
+  await expect(page.getByText("Cut from each beam's own material")).toBeVisible();
+  await page.getByRole("button", { name: "Add 4 parts" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Back to Build" }).click();
+  await expect(page.getByRole("link", { name: /length 1200 mm, from a sketch/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /length 512 mm, from a sketch/ })).toHaveCount(2);
+  await page.getByRole("link", { name: /^Sketch 1/ }).first().click();
+  await expect(svg.locator("polygon")).toHaveCount(4);
   // A corner's mark steps through the ways its boards meet: each one through, then a miter.
   await expect(page.getByRole("button", { name: /^Butt joint/ })).toHaveCount(4);
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok() && (r.request().postData() ?? "").includes('"kind":"miter"'));

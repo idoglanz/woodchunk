@@ -58,17 +58,22 @@ def derive_parts(a: Assembly, profiles: dict[str, Profile], items: dict[str, Cat
     a.frame_warnings = res.warnings
 
 
-def _clear_frame_fields(a: Assembly) -> None:
-    """Typed parts can't carry frame data (angles, member ids): only the kernel writes those."""
+def _clear_frame_fields(a: Assembly, beams: set[tuple[str, str]]) -> None:
+    """Typed parts can't carry frame data (angles, member ids): only the kernel writes those. A part
+    cut to a sketch beam keeps its board's short point and end cuts (the editor works them out, as
+    it does a sketch part's length)."""
     a.frame_warnings = []
     for pt in a.parts:
-        pt.members, pt.cuts, pt.short_mm, pt.face_up = [], [], None, ""
+        pt.members, pt.face_up = [], ""
+        if not (pt.sketch and (pt.sketch.sketch_id, pt.sketch.shape_id) in beams):
+            pt.cuts, pt.short_mm = [], None
 
 
 async def derive_all(db: AsyncDatabase, content: ProjectContent) -> ProjectContent:
+    beams = {(sk.id, s.id) for sk in content.sketches for s in sk.shapes if s.kind == "line" and s.beam and not s.construction}
     for a in content.assemblies:
         if a.frame is None:
-            _clear_frame_fields(a)
+            _clear_frame_fields(a, beams)
     if not any(a.frame for a in content.assemblies):
         return content
     profiles, items = await frame_profiles(db, content)

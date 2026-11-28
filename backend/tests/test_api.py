@@ -422,6 +422,19 @@ async def test_bad_input_is_rejected_or_contained(client):
     body["assemblies"][0]["parts"][0]["cuts"] = [{"miter": 45, "bevel": 0}]
     p = (await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))).json()
     assert p["assemblies"][0]["parts"][0]["cuts"] == []
+    # A part cut to a sketch beam keeps its board's angles and short point; cut to a plain line, it doesn't.
+    line = {"id": "l", "kind": "line", "a": "a", "b": "b", "beam": {"item_id": tube["id"]}}
+    sketch = {"id": "s1", "name": "Side", "points": [{"id": "a", "x": 0, "y": 0}, {"id": "b", "x": 600, "y": 0}], "shapes": [line]}
+    part = {"name": "x", "item_id": tube["id"], "length_mm": 600, "short_mm": 560, "cuts": [{"miter": 14, "bevel": 0}] * 2,
+            "sketch": {"sketch_id": "s1", "shape_id": "l"}}
+    body = {**_body(p), "sketches": [sketch], "assemblies": [{"name": "A", "parts": [part]}]}
+    p = (await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))).json()
+    got = p["assemblies"][0]["parts"][0]
+    assert (got["short_mm"], got["cuts"]) == (560, [{"miter": 14, "bevel": 0}] * 2)
+    body = {**_body(p), "sketches": [{**sketch, "shapes": [{**line, "beam": None}]}], "assemblies": [{"name": "A", "parts": [part]}]}
+    p = (await client.put(f"/api/projects/{p['id']}", json=body, headers=auth(USER))).json()
+    got = p["assemblies"][0]["parts"][0]
+    assert (got["short_mm"], got["cuts"]) == (None, [])
     # A frame with a hostile expression still saves; the bar on that joint is left out with a warning.
     body = _body(p)
     body["assemblies"] = [{"name": "F", "frame": {

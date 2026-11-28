@@ -161,6 +161,12 @@ Phases:
    points or boards that are gone are dropped (editor and server). Boards show their cut length and
    end angles when selected or with all measurements on; the kernel's warnings show under the
    sketch's status, naming the lines.
-3. **Parts:** Make parts from beams writes LP, SP, end cuts and material; sketch edits keep them
-   (and their angles) in step. The cut list, plan and shop sheet already handle angled ends.
+3. **Parts** (done): a part cut to a beam is its board: length = LP, `short_mm` = SP, `cuts` = both
+   ends, material = the beam's (Make parts asks for a material only for plain lines; a loop of beams
+   is four parts, not one piece). `syncParts(content, id, boards)` updates them on every sketch
+   edit in the editor, which has the catalog; where it can't work boards out (merges, deleting a
+   sketch) beam parts keep their last values. A beam made a line again gives square ends at the
+   line's length. The server keeps `short_mm` and `cuts` only on parts linked to a sketch beam
+   (other typed parts still can't carry angles). Build marks angled sketch parts with ∠ (the
+   tooltip lists the cuts); the plan, shop sheet and cutting diagrams show the angles.
 4. **Later:** inner-edge measurements, dimensions to a board's other edge, open as a 3D frame.

@@ -249,6 +249,13 @@ function PartRow({ a, p, label, items, byId, problem }: {
   const readOnly = useEditor((s) => s.readOnly);
   const { units, id: projectId } = useProjectCtx();
   const t = useTranslations("project.design");
+  const tf = useTranslations("frame");
+  const angled = p.cuts.some((e) => e.miter || e.bevel);
+  // Cut to a sketch beam: its material is the beam's, changed in the sketch (like its length).
+  const fromBeam = useEditor((s) => {
+    const line = p.sketch ? s.content?.sketches.find((x) => x.id === p.sketch!.sketch_id)?.shapes.find((y) => y.id === p.sketch!.shape_id) : undefined;
+    return line?.kind === "line" && !!line.beam && !line.construction;
+  });
   const sketchName = (sid: string) => useEditor.getState().content?.sketches.find((x) => x.id === sid)?.name ?? t("aSketch");
   // A link to a line that's gone (someone deleted it meanwhile): the length is editable again.
   const linkedLine = (link: NonNullable<Part["sketch"]>) => {
@@ -292,17 +299,24 @@ function PartRow({ a, p, label, items, byId, problem }: {
           onClick={() => edit((d) => { const x = d.assemblies.find((y) => y.id === a.id); if (x) x.parts = x.parts.filter((y) => y.id !== p.id); })}><X size={16} /></IconButton> : null}
       </div>
       <div className="min-w-0 [grid-area:mat]">
-        <ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled={readOnly}
-          onChange={(id) => { if (!id) return; rememberMaterial(id); upd((x) => { x.item_id = id; const it = byId.get(id); if (it?.kind !== "sheet") { x.width_mm = null; x.grain_locked = false; } }); }} />
+        {fromBeam ? (
+          <Tip content={t("materialFromBeam", { sketch: sketchName(p.sketch!.sketch_id) })}>
+            <span className="block"><ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled onChange={() => {}} /></span>
+          </Tip>
+        ) : (
+          <ItemPicker items={items} value={p.item_id} kinds={["lumber", "sheet"]} ariaLabel={t("materialOf", { label })} disabled={readOnly}
+            onChange={(id) => { if (!id) return; rememberMaterial(id); upd((x) => { x.item_id = id; const it = byId.get(id); if (it?.kind !== "sheet") { x.width_mm = null; x.grain_locked = false; } }); }} />
+        )}
       </div>
       <div className={cn(NUMS, "[grid-area:nums]")}>
         <QtyInput ariaLabel={t("qtyOf", { label })} value={p.qty} disabled={readOnly} onChange={(n) => upd((x) => { x.qty = n; }, `qty-${p.id}`)} />
         {p.sketch && linkedLine(p.sketch) !== null ? (
           // Cut to a sketch line: its length is changed there.
-          <Tip content={t("fromSketch", { sketch: sketchName(p.sketch.sketch_id) })}>
+          <Tip content={`${t("fromSketch", { sketch: sketchName(p.sketch.sketch_id) })}${angled ? ` · ${cutSummary(p.cuts, tf)}` : ""}`}>
             <Link href={`/projects/${projectId}/sketch/${p.sketch.sketch_id}`} aria-label={t("lengthFromSketch", { label, length: lengthInput(p.length_mm, units), units })}
               className="tnum flex h-9 items-center justify-end gap-1.5 rounded-lg bg-surface-2/60 px-2.5 text-[14px] text-ink hover:bg-surface-2">
               <PencilRuler size={13} className="shrink-0 text-ink-3" />{lengthInput(p.length_mm, units)}<span className="text-[12px] text-ink-3">{units}</span>
+              {angled ? <span aria-hidden="true" className="text-[12px] text-ink-3">∠</span> : null}
             </Link>
           </Tip>
         ) : (

@@ -162,7 +162,9 @@
     "each": "Each, ×",
     "eachAria": "How many of each",
     "assembly": "Assembly",
-    "newAssembly": "New assembly: {name}"
+    "newAssembly": "New assembly: {name}",
+    "fromBeams": "Cut from each beam's own material, at its board's length and end angles.",
+    "unknownBeam": "its material isn't in the catalog"
   },
   "grid": {
     "aria": "Grid: {size}{auto, select, yes { (follows the zoom)} other {}}, snapping {snap, select, yes {on} other {off}}",

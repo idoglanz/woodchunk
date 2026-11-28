@@ -162,7 +162,8 @@
     "each": "מכל אחד, ×",
     "eachAria": "כמה מכל אחד",
     "assembly": "מכלול",
-    "newAssembly": "מכלול חדש: {name}"
+    "newAssembly": "מכלול חדש: {name}",
+    "fromBeams": "נחתכים מהחומר של כל קורה, באורך הקרש ובזוויות הקצוות שלו."
   },
   "grid": {
     "aria": "רשת: {size}{auto, select, yes { (לפי הזום)} other {}}, הצמדה {snap, select, yes {פועלת} other {כבויה}}",

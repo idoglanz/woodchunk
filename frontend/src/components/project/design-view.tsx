@@ -249,6 +249,8 @@ function PartRow({ a, p, label, items, byId, problem }: {
   const readOnly = useEditor((s) => s.readOnly);
   const { units, id: projectId } = useProjectCtx();
   const t = useTranslations("project.design");
+  const tf = useTranslations("frame");
+  const angled = p.cuts.some((e) => e.miter || e.bevel);
   const sketchName = (sid: string) => useEditor.getState().content?.sketches.find((x) => x.id === sid)?.name ?? t("aSketch");
   // A link to a line that's gone (someone deleted it meanwhile): the length is editable again.
   const linkedLine = (link: NonNullable<Part["sketch"]>) => {
@@ -299,10 +301,11 @@ function PartRow({ a, p, label, items, byId, problem }: {
         <QtyInput ariaLabel={t("qtyOf", { label })} value={p.qty} disabled={readOnly} onChange={(n) => upd((x) => { x.qty = n; }, `qty-${p.id}`)} />
         {p.sketch && linkedLine(p.sketch) !== null ? (
           // Cut to a sketch line: its length is changed there.
-          <Tip content={t("fromSketch", { sketch: sketchName(p.sketch.sketch_id) })}>
+          <Tip content={`${t("fromSketch", { sketch: sketchName(p.sketch.sketch_id) })}${angled ? ` · ${cutSummary(p.cuts, tf)}` : ""}`}>
             <Link href={`/projects/${projectId}/sketch/${p.sketch.sketch_id}`} aria-label={t("lengthFromSketch", { label, length: lengthInput(p.length_mm, units), units })}
               className="tnum flex h-9 items-center justify-end gap-1.5 rounded-lg bg-surface-2/60 px-2.5 text-[14px] text-ink hover:bg-surface-2">
               <PencilRuler size={13} className="shrink-0 text-ink-3" />{lengthInput(p.length_mm, units)}<span className="text-[12px] text-ink-3">{units}</span>
+              {angled ? <span aria-hidden="true" className="text-[12px] text-ink-3">∠</span> : null}
             </Link>
           </Tip>
         ) : (

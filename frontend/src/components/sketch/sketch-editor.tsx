@@ -65,6 +65,10 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
   const t = useTranslations("sketch");
   const history = { past: useEditor((s) => s.past.length), future: useEditor((s) => s.future.length), undo: useEditor((s) => s.undo), redo: useEditor((s) => s.redo) };
 
+  // Beams are drawn as boards: their profiles come from the catalog (bars only).
+  const catalog = useCatalog({ kind: "lumber" });
+  const byId = useItemMap(catalog.data, sk.shapes.map((s) => (s.kind === "line" ? s.beam?.item_id : null)));
+
   /** Change this sketch through the project editor (autosave, undo), re-solved. */
   const editSketch = useCallback((fn: (d: Sketch) => void, key?: string) => {
     edit((c) => {
@@ -74,17 +78,14 @@ function Loaded({ sk, projectId }: { sk: Sketch; projectId: string }) {
       pruneJoints(d); // joints on points or boards that are gone
       const r = solve(d, { quick: true });
       if (r.ok) take(d, r.sketch);
-      syncParts(c, d.id); // parts cut to its lines follow, in the same undo step
+      syncParts(c, d.id, (x) => solveBeams(x, byId).shapes); // parts cut to its lines follow, in the same undo step
     }, key);
-  }, [edit, sk.id]);
+  }, [edit, sk.id, byId]);
 
   const status = useMemo(() => solve(sk), [sk]);
   const content = useEditor((s) => s.content);
   const parts = useMemo(() => (content ? partLabels(content, sk.id) : new Map<string, { label: string; letter: string; name: string }>()), [content, sk.id]);
   const shown = useMemo(() => (ui.drag ? solve(sk, { drag: ui.drag, quick: true }).sketch : sk), [sk, ui.drag]);
-  // Beams are drawn as boards: their profiles come from the catalog (bars only).
-  const catalog = useCatalog({ kind: "lumber" });
-  const byId = useItemMap(catalog.data, sk.shapes.map((s) => (s.kind === "line" ? s.beam?.item_id : null)));
   const bars = useMemo(() => (catalog.data ?? []).filter((i) => sectionOf(i)), [catalog.data]);
   const tf = useTranslations("frame");
   const names = useMemo(() => itemNames(sk, t), [sk, t]);
@@ -470,7 +471,7 @@ function Details({ sk, status, readOnly, canDraw, units, editSketch, onSetDimens
         </section>
       ) : null}
 
-      {making ? <MakeParts sk={sk} lines={partLines(sk, selectedLines)} open={making} onOpenChange={setMaking} /> : null}
+      {making ? <MakeParts sk={sk} lines={partLines(sk, selectedLines)} boards={beams.shapes} open={making} onOpenChange={setMaking} /> : null}
       {repeating ? <RepeatDialog sk={sk} ids={selectedShapes} open={repeating} onOpenChange={setRepeating} onApply={(fn) => editSketch(fn)} /> : null}
       <div className="mt-auto border-t border-line px-4 py-3">
         <Switch checked={ui.showAll} onChange={(v) => ui.set({ showAll: v })} label={t("editor.showAll")} description={t("editor.showAllHint")} />

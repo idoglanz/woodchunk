@@ -38,19 +38,23 @@ Descope is the OAuth authorization server: it registers MCP clients (DCR / CIMD)
   - frontend `NEXT_PUBLIC_MCP_URL`: the address Settings shows (defaults to the API's `/mcp`)
   - `DESCOPE_MCP_CONFIG_URL`: the MCP server's issuer + `/.well-known/openid-configuration`; defaults to the project-level one
 - **Production** refuses to start without an https public address.
+- **Icon:** the server's `serverInfo` lists Woodchunk's icon, and the backend serves `/favicon.ico`, `/icon.svg`, `/icon.png` and a short page at `/` (`routers/site.py`), so assistants show Woodchunk's icon rather than the parent domain's.
 
 ### Descope setup
 The MCP server exists in the woodchunk Descope project as resource `RS3MmN4H3z9X0meOSPm6Nf73f5lgA` (created through the management API; issuer `https://api.descope.com/v1/apps/agentic/P32ODo4KwFKpYvE1MGCoVoSHqTBF/RS3MmN4H3z9X0meOSPm6Nf73f5lgA`).
 - The scopes are **connection scopes with no values**. Clients that register themselves (DCR/CIMD) can only be granted those, plus openid, offline_access and profile/email. Declared as permission scopes, sign-in fails with `invalid_scope`.
-- Login page: `https://api.descope.com/login/<project>?flow=woodchunk-sign-up-or-in`.
-- "Always include all user authorization info" is on, so tokens carry the user's email.
+- Login page: `https://api.descope.com/login/<project>?flow=woodchunk-mcp-consent`. That flow is a copy of Descope's built-in `inbound-apps-user-consent` (email code, Google, Microsoft, then the consent screen) with these changes:
+  - a **Custom Claims** step after consent puts `email` and `name` on the token, so `caller()` can match or create the user (without it, people who never opened the web app are refused);
+  - the screens say Woodchunk instead of the project's name, logo and placeholder terms.
+  It must have a consent action ("Update user consent"). The app's own `woodchunk-sign-up-or-in` signs people in but never records consent, so Descope never hands the assistant a code and the connection silently fails after sign-in.
+- "Always include all user authorization info" is on.
 
 To recreate it in the console instead:
 1. Agentic Identity Hub → MCP Servers → create **Woodchunk** with:
    - MCP Server URL `https://mcp.woodchunk.zizitripo.com/mcp`. It must match `PUBLIC_URL/mcp` exactly; it becomes the token audience.
    - Scopes: `woodchunk:read` (users can't decline it) and `woodchunk:write` (users can decline it, which leaves the assistant read-only).
    - MCP Client Registration: DCR on, CIMD on.
-   - Login/consent: the project's sign-in flow.
+   - User consent flow: `woodchunk-mcp-consent` (see above; not the app's sign-in flow, which has no consent step).
 2. Copy the server's **Issuer URL** (Connection Information) and set `DESCOPE_MCP_CONFIG_URL=<issuer>/.well-known/openid-configuration` on the backend.
 
 ## Tools

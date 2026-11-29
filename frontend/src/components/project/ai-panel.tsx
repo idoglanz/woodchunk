@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { PENDING_PROMPT_KEY } from "@/components/home/new-project";
 import { useProjectCtx } from "@/components/project/context";
+import { useAssistantSheet } from "@/components/shell/connect-assistant";
 import { Button, IconButton, Spinner } from "@/components/ui/button";
 import { api, postForm, unwrap, type Conversation, type Project, type Proposal } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -23,6 +24,7 @@ export function AIPanel({ onClose, embedded }: { onClose: () => void; embedded?:
   const ai = useAIStatus();
   const qc = useQueryClient();
   const t = useTranslations("project.ai");
+  const ta = useTranslations("assistant");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -115,6 +117,8 @@ export function AIPanel({ onClose, embedded }: { onClose: () => void; embedded?:
                   className="rounded-xl bg-surface-2 px-3 py-2.5 text-start text-[14px] text-ink transition-colors hover:bg-surface-3 disabled:opacity-50">{i}</button>
               ))}
             </div>
+            <button type="button" onClick={() => useAssistantSheet.getState().setOpen(true)}
+              className="self-start text-start text-[13px] font-medium text-info hover:underline">{ta("panelLink")}</button>
           </div>
         ) : null}
         {messages.map((m, i) => (

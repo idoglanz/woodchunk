@@ -1,6 +1,6 @@
 # Woodchunk MCP server
 
-AI assistants (Claude, ChatGPT, Cursor, Claude Code…) can work in a person's Woodchunk projects through the MCP server the API serves at **`<API>/mcp`** (production: `https://mcp.woodchunk.zizitripo.com/mcp`, a custom domain on the backend service; DNS at GoDaddy). People find the address under Settings → Connect an AI assistant.
+AI assistants (Claude, ChatGPT, Cursor, Claude Code…) can work in a person's Woodchunk projects through the MCP server the API serves at **`<API>/mcp`** (production: `https://mcp.woodchunk.zizitripo.com/mcp`, a custom domain on the backend service; DNS at GoDaddy). People find it from the **MCP** chip in the header (next to the account menu), a one-time tip on the projects page, the link in the AI panel, and Settings → Connect an AI assistant. All of them show one guide (`components/shell/connect-assistant.tsx`): the address, steps for Claude, ChatGPT, Cursor and Claude Code, and example requests.
 
 ## How it fits together
 - `backend/app/mcp/`: FastMCP 4, mounted into the FastAPI app (`main.py`), stateless streamable HTTP with JSON responses.

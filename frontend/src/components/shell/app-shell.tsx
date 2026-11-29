@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { AssistantChip, AssistantSheet } from "@/components/shell/connect-assistant";
 import { Credit } from "@/components/shell/credit";
 import { initialsOf } from "@/components/ui/avatars";
 import { Logo } from "@/components/shell/logo";
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-2">
+            <AssistantChip />
             <Menu trigger={
               <button type="button" aria-label={t("account")} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-[12px] font-semibold text-ink-2 hover:text-ink">
                 {user ? initials : <Skeleton className="h-8 w-8 rounded-full" />}
@@ -89,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="flex-1">{children}</main>
+      <AssistantSheet />
       {/* The frame editor fills the window: no footer under it. */}
       {pathname.includes("/frame/") || pathname.includes("/sketch/") ? null : <Credit />}
     </div>

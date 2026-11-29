@@ -10,6 +10,8 @@ const WORDS = {
     pickedUp: "picked up", grain: "Grain", fromWorkshop: "From your inventory", alreadyBought: "Already bought", each: "each",
     printed: "Printed", supplier: "Supplier", keep: "keep", cuts: "Cuts", piece: "piece",
     ends: "Ends", square: "square", bevel: "bevel", onSide: "on its side", shortPoint: "short",
+    longPoint: "Long point", shortPointLabel: "Short point", section: "Section",
+    angleNote: "Angles are off square: set the miter saw to them.",
   },
   he: {
     shoppingList: "רשימת קניות", shopSheet: "דף עבודה", total: "סה״כ", subtotal: "ביניים", lumber: "עץ", sheets: "לוחות",
@@ -19,6 +21,8 @@ const WORDS = {
     fromWorkshop: "מהמחסן שלך", alreadyBought: "כבר נקנה", each: "יחידה", printed: "הודפס", supplier: "ספק", keep: "לשמור",
     cuts: "חיתוכים", piece: "חתיכה",
     ends: "קצוות", square: "ישר", bevel: "שיפוע", onSide: "על הצד", shortPoint: "קצר",
+    longPoint: "נקודה ארוכה", shortPointLabel: "נקודה קצרה", section: "חתך",
+    angleNote: "הזוויות נמדדות מחיתוך ישר: זו הזווית לכוון במסור.",
   },
 } as const;
 

@@ -380,10 +380,11 @@ async def update_part(project_id: ProjectId, part: PartRef, name: str | None = N
         item = items.get(pt.item_id or "")
         if item is not None and item.kind == ItemKind.sheet:
             shape_part(pt, item)
-        elif width_mm is not None:
-            raise ToolError("Only sheet parts have a width; a board part is just its length.")
-        else:  # moved from a sheet to a board: the width no longer applies
-            pt.width_mm, pt.grain_locked = None, False
+        elif item is not None and item.kind == ItemKind.lumber:
+            if width_mm is not None:
+                raise ToolError("Only sheet parts have a width; a board part is just its length.")
+            pt.width_mm, pt.grain_locked = None, False  # moved from a sheet to a board
+        # A material we didn't load (changed by someone meanwhile): leave its sizes as they are.
         return pt.id
 
     p, pid = await edit(project_id, user, change)
@@ -401,9 +402,10 @@ async def remove_parts(project_id: ProjectId, parts: Annotated[list[PartRef], Fi
         for a, _ in found:
             not_drawn(a)
         gone = {pt.id for _, pt in found}
+        labels = [f"{a.letter}{a.parts.index(pt) + 1} {pt.name}".strip() for a, pt in found]
         for a in c.assemblies:
             a.parts = [pt for pt in a.parts if pt.id not in gone]
-        return [ref.upper() for ref in parts]
+        return list(dict.fromkeys(labels))
 
     _, removed = await edit(project_id, user, change)
     return f"Removed {', '.join(removed)}."

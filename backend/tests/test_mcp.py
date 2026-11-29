@@ -177,6 +177,14 @@ async def test_requests_without_a_token_are_refused(client):
     assert r.status_code == 401
 
 
+async def test_the_api_keeps_its_own_paths(client):
+    """Only /mcp and its discovery document go to the MCP server: the API's 404s and slash redirects stay."""
+    r = await client.get("/api/me/", headers=auth())
+    assert r.status_code == 307 and r.headers["location"].endswith("/api/me")
+    r = await client.get("/no-such-page")
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+
+
 async def test_descope_mode_points_clients_at_descope():
     """In production the server answers 401 with where to find its metadata, and the metadata names
     the Descope MCP server as the authorization server (no network: scopes are configured)."""

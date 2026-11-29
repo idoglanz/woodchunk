@@ -57,6 +57,19 @@ async def health():
     return {"ok": True}
 
 
-# The MCP server for AI assistants: /mcp, and its OAuth discovery under /.well-known. Mounted last so
-# the API's own routes come first.
-app.mount("/", mcp_app)
+class McpPaths:
+    """The MCP server for AI assistants answers /mcp and its OAuth discovery document; every other path
+    stays with the API (its JSON 404s and trailing-slash redirects included)."""
+
+    def __init__(self, app, mcp):
+        self.app, self.mcp = app, mcp
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if path == "/mcp" or path.startswith(("/mcp/", "/.well-known/oauth-protected-resource")):
+            await self.mcp(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(McpPaths, mcp=mcp_app)

@@ -11,7 +11,7 @@ from app import db
 from app.catalog_sync import sync_noyman, sync_steel
 from app.config import get_settings
 from app.mcp import mcp_app
-from app.routers import admin, ai, catalog, inventory, me, projects
+from app.routers import admin, ai, catalog, inventory, me, projects, site
 from app.seed import seed_if_empty
 from app.services import activity
 
@@ -48,7 +48,7 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
     return JSONResponse(status_code=422, content={"detail": detail})
 
 
-for r in (me.router, catalog.router, projects.router, inventory.router, ai.router, admin.router):
+for r in (me.router, catalog.router, projects.router, inventory.router, ai.router, admin.router, site.router):
     app.include_router(r)
 
 

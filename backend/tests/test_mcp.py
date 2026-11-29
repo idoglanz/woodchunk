@@ -185,6 +185,21 @@ async def test_the_api_keeps_its_own_paths(client):
     assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
 
 
+async def test_assistants_get_woodchunks_icon(mcp_running, client):
+    """Assistants show the server's icon (MCP serverInfo) or the domain's favicon next to the connector."""
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}
+    r = await client.post("/mcp", json=init, headers={"Authorization": "Bearer dev:icon@example.com",
+                                                     "Accept": "application/json, text/event-stream"})
+    info = r.json()["result"]["serverInfo"]
+    assert info["name"] == "Woodchunk" and {i["mimeType"] for i in info["icons"]} == {"image/svg+xml", "image/png"}
+    for path, kind in (("/favicon.ico", "image/x-icon"), ("/icon.svg", "image/svg+xml"), ("/icon.png", "image/png")):
+        r = await client.get(path)
+        assert r.status_code == 200 and r.headers["content-type"].startswith(kind) and r.content
+    r = await client.get("/")
+    assert r.status_code == 200 and 'rel="icon"' in r.text and "/mcp" in r.text
+
+
 async def test_descope_mode_points_clients_at_descope():
     """In production the server answers 401 with where to find its metadata, and the metadata names
     the Descope MCP server as the authorization server (no network: scopes are configured)."""

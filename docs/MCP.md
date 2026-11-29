@@ -38,11 +38,13 @@ Descope is the OAuth authorization server: it registers MCP clients (DCR / CIMD)
   - frontend `NEXT_PUBLIC_MCP_URL`: the address Settings shows (defaults to the API's `/mcp`)
   - `DESCOPE_MCP_CONFIG_URL`: the MCP server's issuer + `/.well-known/openid-configuration`; defaults to the project-level one
 - **Production** refuses to start without an https public address.
+- **Icon:** the server's `serverInfo` lists Woodchunk's icon, and the backend serves `/favicon.ico`, `/icon.svg`, `/icon.png` and a short page at `/` (`routers/site.py`), so assistants show Woodchunk's icon rather than the parent domain's.
 
 ### Descope setup
 The MCP server exists in the woodchunk Descope project as resource `RS3MmN4H3z9X0meOSPm6Nf73f5lgA` (created through the management API; issuer `https://api.descope.com/v1/apps/agentic/P32ODo4KwFKpYvE1MGCoVoSHqTBF/RS3MmN4H3z9X0meOSPm6Nf73f5lgA`).
 - The scopes are **connection scopes with no values**. Clients that register themselves (DCR/CIMD) can only be granted those, plus openid, offline_access and profile/email. Declared as permission scopes, sign-in fails with `invalid_scope`.
-- Login page: `https://api.descope.com/login/<project>?flow=woodchunk-sign-up-or-in`.
+- Login page: `https://api.descope.com/login/<project>?flow=inbound-apps-user-consent` (Descope's built-in consent flow: email code, Google, Microsoft, then the consent screen).
+  It must be a flow with a consent action ("Update user consent"). The app's own `woodchunk-sign-up-or-in` signs people in but never records consent, so Descope never hands the assistant a code and the connection silently fails.
 - "Always include all user authorization info" is on, so tokens carry the user's email.
 
 To recreate it in the console instead:
@@ -50,7 +52,7 @@ To recreate it in the console instead:
    - MCP Server URL `https://mcp.woodchunk.zizitripo.com/mcp`. It must match `PUBLIC_URL/mcp` exactly; it becomes the token audience.
    - Scopes: `woodchunk:read` (users can't decline it) and `woodchunk:write` (users can decline it, which leaves the assistant read-only).
    - MCP Client Registration: DCR on, CIMD on.
-   - Login/consent: the project's sign-in flow.
+   - User consent flow: `inbound-apps-user-consent` (not the app's sign-in flow, which has no consent step).
 2. Copy the server's **Issuer URL** (Connection Information) and set `DESCOPE_MCP_CONFIG_URL=<issuer>/.well-known/openid-configuration` on the backend.
 
 ## Tools

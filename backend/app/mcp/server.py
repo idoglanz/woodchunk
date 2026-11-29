@@ -9,8 +9,10 @@ from typing import Any
 from fastapi import HTTPException
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from mcp.types import Icon
 from pydantic import ValidationError
 
+from app.config import get_settings
 from app.mcp.auth import build_auth
 
 INSTRUCTIONS = """\
@@ -56,4 +58,13 @@ def api_errors[F: Callable[..., Awaitable[Any]]](fn: F) -> F:
     return wrapper  # type: ignore[return-value]
 
 
-mcp = FastMCP("Woodchunk", instructions=INSTRUCTIONS, auth=build_auth(), mask_error_details=True)
+def _icons() -> list[Icon]:
+    """Woodchunk's icon for the assistant's connector list (served by routers/site.py)."""
+    base = get_settings().public_base
+    return [Icon(src=f"{base}/icon.svg", mimeType="image/svg+xml", sizes=["any"]),
+            Icon(src=f"{base}/icon.png", mimeType="image/png", sizes=["180x180"])]
+
+
+mcp = FastMCP("Woodchunk", instructions=INSTRUCTIONS, auth=build_auth(), mask_error_details=True,
+              website_url=next((u.strip() for u in get_settings().frontend_url.split(",") if u.strip()), None),
+              icons=_icons())

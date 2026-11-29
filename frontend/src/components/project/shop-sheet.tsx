@@ -1,7 +1,8 @@
 "use client";
 
 import { Download, Printer } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslations as useMessages } from "use-intl";
 import { LumberBars } from "@/components/diagrams/lumber";
 import { SheetDiagram, cutText } from "@/components/diagrams/sheet";
@@ -39,6 +40,12 @@ export function ShopSheetView() {
   /** The part shown enlarged (a row or a piece of a diagram, clicked). */
   const [picked, setPicked] = useState<string | null>(null);
   const pickedAsm = picked ? content?.assemblies.find((a) => a.parts.some((x) => x.id === picked)) : undefined;
+  // The enlarged part is for the screen: close it before printing so it doesn't print over the sheet.
+  useEffect(() => {
+    const close = () => flushSync(() => setPicked(null));
+    window.addEventListener("beforeprint", close);
+    return () => window.removeEventListener("beforeprint", close);
+  }, []);
 
   return (
     <div className="flex flex-col gap-5">
@@ -153,7 +160,7 @@ export function ShopSheetView() {
               </ul>
             </section>
           ) : null}
-          {pickedAsm && picked ? <PartDetail a={pickedAsm} partId={picked} items={items} content={content} lang={lang} onClose={() => setPicked(null)} /> : null}
+          {pickedAsm && picked ? <PartDetail a={pickedAsm} partId={picked} name={tx} items={items} content={content} lang={lang} onClose={() => setPicked(null)} /> : null}
           <footer className="text-[12px] text-ink-3">{t(lang, "printed")} {new Date().toLocaleDateString(dateLocale(lang))} · Woodchunk</footer>
         </article>
       )}

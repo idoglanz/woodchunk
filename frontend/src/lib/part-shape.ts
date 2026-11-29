@@ -18,6 +18,8 @@ export type PartShape = {
   /** Where the lower edge starts and ends. */
   x0: number;
   x1: number;
+  /** Whether the drawn lower edge is the short point (it isn't for a compound cut, whose short point is on a corner edge). */
+  spDrawn: boolean;
 };
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -29,7 +31,7 @@ export function partShape(lp: number, sp: number | null, w: number, miters: [num
   const ways: [number, number][] = [[1, 1], [1, -1], [-1, 1]];
   const [s0, s1] = ways.reduce((best, s) => (Math.abs(lp - s[0] * d0 - s[1] * d1 - short) < Math.abs(lp - best[0] * d0 - best[1] * d1 - short) ? s : best));
   const x0 = s0 * d0, x1 = lp - s1 * d1;
-  return { outline: [[0, 0], [lp, 0], [x1, w], [x0, w]], lp, sp: short, w, x0, x1 };
+  return { outline: [[0, 0], [lp, 0], [x1, w], [x0, w]], lp, sp: short, w, x0, x1, spDrawn: Math.abs(x1 - x0 - short) < 0.5 };
 }
 
 /**

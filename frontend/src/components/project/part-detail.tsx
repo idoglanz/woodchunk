@@ -7,13 +7,15 @@ import { endsText, t, type Lang } from "@/lib/i18n";
 import { faceWidth, partShape, type PartShape } from "@/lib/part-shape";
 
 const mm = (v: number) => String(Math.round(v * 10) / 10);
+/** Values without Hebrew words (sizes, "14° / 38°") read left to right, so a degree sign stays after its number. */
+const HEBREW = /[\u0590-\u05ff]/;
 
 /**
  * One part of the shop sheet, enlarged: drawn to scale on the face its ends are cut on, with its long
  * and short point, width and end angles. Words are in the sheet's language.
  */
-export function PartDetail({ a, partId, items, content, lang, onClose }: {
-  a: Assembly; partId: string; items: Map<string, CatalogItem>; content: ProjectContent; lang: Lang; onClose: () => void;
+export function PartDetail({ a, partId, name, items, content, lang, onClose }: {
+  a: Assembly; partId: string; /** The part's name in the sheet's language. */ name: (s: string) => string; items: Map<string, CatalogItem>; content: ProjectContent; lang: Lang; onClose: () => void;
 }) {
   const i = a.parts.findIndex((p) => p.id === partId);
   const pt = a.parts[i];
@@ -35,14 +37,15 @@ export function PartDetail({ a, partId, items, content, lang, onClose }: {
   ];
 
   return (
-    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} title={`${a.letter}${i + 1} · ${pt.name || t(lang, "part")}`} description={itemName} wide>
+    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} title={`${a.letter}${i + 1} · ${name(pt.name) || t(lang, "part")}`} description={itemName} wide>
       <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="flex flex-col gap-5 pb-2">
         {shape ? <PartDrawing s={shape} miters={miters} lang={lang} steel={item?.material === "steel"} /> : null}
+        {shape && (miters[0] || miters[1]) ? <p className="-mt-2 text-[13px] text-ink-2">{t(lang, "angleNote")}</p> : null}
         <dl className="tnum grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[14px]">
           {facts.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-2">{k}</dt>
-              <dd className="font-semibold"><bdi>{v}</bdi></dd>
+              <dd className="font-semibold"><bdi dir={HEBREW.test(v) ? undefined : "ltr"}>{v}</bdi></dd>
             </div>
           ))}
         </dl>
@@ -69,9 +72,10 @@ function PartDrawing({ s, miters, lang, steel }: { s: PartShape; miters: [number
   const pieces = broken ? [clipX(s.outline, cutL, -1), clipX(s.outline, cutR, 1)] : [s.outline];
   const cuts = broken ? [cutL, cutR] : [];
   const showSp = Math.abs(sp - lp) > 0.05;
+  const spDim = showSp && s.spDrawn; // a compound cut's short point is on a corner edge: it's in the list, not drawn
   const words = lang === "he" ? "rtl" : "ltr";
   const label = { fontSize: 0.8 * u, fill: "var(--ink-2)", paintOrder: "stroke" as const, stroke: "var(--surface)", strokeWidth: 0.25 * u };
-  const vb = [-5 * u, -3.8 * u, width + 6.5 * u, w + (showSp ? 7.4 : 5) * u];
+  const vb = [-5 * u, -3.8 * u, width + 6.5 * u, w + (spDim ? 7.4 : 5) * u];
   const zig = (X: number) => {
     const n = 4, a = 0.12 * w;
     return `M${X},${-0.15 * w}` + Array.from({ length: n }, (_, k) => `L${X + (k % 2 ? -a : a)},${(-0.15 + ((k + 0.5) * 1.3) / n) * w}`).join("") + `L${X},${1.15 * w}`;
@@ -93,14 +97,23 @@ function PartDrawing({ s, miters, lang, steel }: { s: PartShape; miters: [number
       ))}
       {cuts.map((c, k) => <path key={k} d={zig(dx(c) + (k ? -0.15 : 0.15) * w)} stroke="var(--ink-3)" strokeWidth={0.06 * u} fill="none" />)}
 
-      {/* End angles: off square, from the long edge's corner. */}
+      {/* End angles, off square: a wedge from the dashed square line to the cut, labelled beside it. */}
       {[0, 1].map((e) => {
         if (!miters[e]) return null;
-        const X = dx(e ? lp : 0);
+        const X = dx(e ? lp : 0), bx = dx(e ? x1 : x0);
+        const lean = bx >= X ? 1 : -1, inner = e ? -1 : 1;
+        const a = (Math.min(miters[e], 89) * Math.PI) / 180;
+        const r = Math.min(0.6 * w, 2.6 * u);
+        const [ax, ay] = [X + lean * r * Math.sin(a), r * Math.cos(a)];
+        const sweep = lean > 0 ? 0 : 1;
+        const lx = X + inner * (Math.max(0, lean * inner) * r * Math.sin(a) + 0.45 * u);
+        const ly = Math.min(0.62 * w, 0.72 * r * Math.cos(a)) + 0.4 * u;
         return (
           <g key={e}>
             <path d={`M${X},${-0.5 * u}V${w}`} stroke="var(--ink-3)" strokeWidth={0.05 * u} strokeDasharray={`${0.3 * u} ${0.2 * u}`} />
-            <text x={X + (e ? -0.35 : 0.35) * u} y={-0.75 * u} textAnchor={e ? "end" : "start"} style={{ ...label, fill: "var(--info)", fontWeight: 600 }}>{miters[e]}°</text>
+            <path d={`M${X},0L${X},${r}A${r},${r} 0 0 ${sweep} ${ax},${ay}Z`} fill="var(--info)" fillOpacity={0.18} stroke="none" />
+            <path d={`M${X},${r}A${r},${r} 0 0 ${sweep} ${ax},${ay}`} stroke="var(--info)" strokeWidth={0.1 * u} fill="none" />
+            <text x={lx} y={ly} textAnchor={inner > 0 ? "start" : "end"} style={{ ...label, fontSize: 1.15 * u, fill: "var(--info)", fontWeight: 700 }}>{miters[e]}°</text>
           </g>
         );
       })}
@@ -110,7 +123,7 @@ function PartDrawing({ s, miters, lang, steel }: { s: PartShape; miters: [number
       <text x={(dx(0) + dx(lp)) / 2} y={-2.75 * u} textAnchor="middle" direction={words} style={{ ...label, fill: "var(--ink)", fontWeight: 600 }}>
         {showSp ? `${t(lang, "longPoint")} ${mm(lp)}` : mm(lp)}
       </text>
-      {showSp ? <>
+      {spDim ? <>
         <Dim x1={dx(x0)} x2={dx(x1)} y={w + 1.6 * u} u={u} />
         <text x={(dx(x0) + dx(x1)) / 2} y={w + 2.85 * u} textAnchor="middle" direction={words} style={label}>{`${t(lang, "shortPointLabel")} ${mm(sp)}`}</text>
       </> : null}

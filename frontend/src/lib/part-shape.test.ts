@@ -29,4 +29,9 @@ describe("a part's outline", () => {
     expect(s.x0).toBeGreaterThan(0);
     expect(s.x1).toBeLessThan(469);
   });
+
+  it("says when the short point isn't on the drawn face (a compound cut's corner edge)", () => {
+    expect(partShape(469, 422.6, 45, [14, 38]).spDrawn).toBe(true);
+    expect(partShape(469, 400, 45, [14, 14]).spDrawn).toBe(false);
+  });
 });

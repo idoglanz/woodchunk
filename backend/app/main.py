@@ -5,10 +5,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastmcp.utilities.lifespan import combine_lifespans
 
 from app import db
 from app.catalog_sync import sync_noyman, sync_steel
 from app.config import get_settings
+from app.mcp import mcp_app
 from app.routers import admin, ai, catalog, inventory, me, projects
 from app.seed import seed_if_empty
 from app.services import activity
@@ -31,7 +33,7 @@ app = FastAPI(
     title="Woodchunk API",
     description="Projects, catalog, cut optimization and AI assistance for woodworking builds.",
     version="2.0.0",
-    lifespan=lifespan,
+    lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
 )
 
 s = get_settings()
@@ -53,3 +55,8 @@ for r in (me.router, catalog.router, projects.router, inventory.router, ai.route
 @app.get("/health", tags=["meta"])
 async def health():
     return {"ok": True}
+
+
+# The MCP server for AI assistants: /mcp, and its OAuth discovery under /.well-known. Mounted last so
+# the API's own routes come first.
+app.mount("/", mcp_app)

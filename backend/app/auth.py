@@ -36,13 +36,21 @@ def _descope_client():
     return _descope
 
 
+def dev_claims(token: str) -> dict | None:
+    """A local `dev:<email>` token's claims (AUTH_MODE=dev only), or None if it isn't one."""
+    if not token.startswith("dev:") or "@" not in token:
+        return None
+    email = token[4:].strip().lower()
+    return {"sub": f"dev-{email}", "email": email, "name": email.split("@")[0].replace(".", " ").title()}
+
+
 async def _claims(token: str) -> dict:
     s = get_settings()
     if s.auth_mode == "dev":
-        if not token.startswith("dev:") or "@" not in token:
+        claims = dev_claims(token)
+        if claims is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again.")
-        email = token[4:].strip().lower()
-        return {"sub": f"dev-{email}", "email": email, "name": email.split("@")[0].replace(".", " ").title()}
+        return claims
     hit = _token_cache.get(token)
     if hit and time.monotonic() - hit[0] < _TOKEN_TTL:
         return hit[1]
@@ -65,7 +73,11 @@ async def _claims(token: str) -> dict:
 async def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> User:
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to continue.")
-    c = await _claims(creds.credentials)
+    return await user_from_claims(await _claims(creds.credentials))
+
+
+async def user_from_claims(c: dict) -> User:
+    """The user these verified claims (sub, email, name) belong to, created on first sign-in."""
     db = get_db()
     admin = c["email"] in get_settings().admin_email_set
     doc = await db.users.find_one({"email": c["email"]})

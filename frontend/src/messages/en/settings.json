@@ -14,5 +14,11 @@
   "exports": "Shopping list and shop sheet",
   "exportLanguage": "Export language",
   "cuttingTitle": "Cutting defaults for new projects",
-  "cuttingHint": "Each project can override these from its Build tab."
+  "cuttingHint": "Each project can override these from its Build tab.",
+  "assistantTitle": "Connect an AI assistant",
+  "assistantHint": "Let Claude, ChatGPT or another assistant build and edit your projects. Add this address as a custom connector (in Claude: Settings → Connectors → Add custom connector), then sign in with your Woodchunk account.",
+  "assistantUrl": "Connector address",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyFailed": "Couldn't copy. Select the address and copy it."
 }

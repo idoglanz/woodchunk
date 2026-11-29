@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { NewProjectSheet } from "@/components/home/new-project";
 import { Page } from "@/components/shell/app-shell";
+import { AssistantTip } from "@/components/shell/connect-assistant";
 import { Avatars } from "@/components/ui/avatars";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, EmptyState, PageTitle, Skeleton, StatusPill } from "@/components/ui/misc";
@@ -54,6 +55,7 @@ export function ProjectsHome() {
             {list.map((p) => <ProjectCard key={p.id} p={p} />)}
           </div>
         )}
+        {view === "active" && projects.data ? <AssistantTip /> : null}
       </div>
       <NewProjectSheet open={creating} onOpenChange={setCreating} />
     </Page>

@@ -14,6 +14,7 @@ import enProject from "./en/project.json";
 import enPlan from "./en/plan.json";
 import enSketch from "./en/sketch.json";
 import enFrame from "./en/frame.json";
+import enAssistant from "./en/assistant.json";
 import heCommon from "./he/common.json";
 import heNav from "./he/nav.json";
 import heSettings from "./he/settings.json";
@@ -27,6 +28,7 @@ import heProject from "./he/project.json";
 import hePlan from "./he/plan.json";
 import heSketch from "./he/sketch.json";
 import heFrame from "./he/frame.json";
+import heAssistant from "./he/assistant.json";
 
 export const en = {
   common: enCommon,
@@ -42,6 +44,7 @@ export const en = {
   plan: enPlan,
   sketch: enSketch,
   frame: enFrame,
+  assistant: enAssistant,
 };
 export const he = {
   common: heCommon,
@@ -57,4 +60,5 @@ export const he = {
   plan: hePlan,
   sketch: heSketch,
   frame: heFrame,
+  assistant: heAssistant,
 };

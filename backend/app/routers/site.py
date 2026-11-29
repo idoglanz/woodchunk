@@ -33,7 +33,6 @@ async def icon_png():
 @router.get("/", response_class=HTMLResponse)
 async def home():
     s = get_settings()
-    web = next((u.strip().rstrip("/") for u in s.frontend_url.split(",") if u.strip()), "")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Woodchunk</title>
@@ -45,4 +44,4 @@ code{{background:#f2f2f2;padding:2px 6px;border-radius:6px}}</style></head>
 <h1>Woodchunk</h1>
 <p>This is Woodchunk's server for AI assistants. Add <code>{s.mcp_url}</code> as a custom connector in Claude,
 ChatGPT or Cursor, then sign in with your Woodchunk account.</p>
-<p><a href="{web}">Open Woodchunk</a></p></body></html>"""
+<p><a href="{s.web_url}">Open Woodchunk</a></p></body></html>"""

@@ -66,5 +66,5 @@ def _icons() -> list[Icon]:
 
 
 mcp = FastMCP("Woodchunk", instructions=INSTRUCTIONS, auth=build_auth(), mask_error_details=True,
-              website_url=next((u.strip() for u in get_settings().frontend_url.split(",") if u.strip()), None),
+              website_url=get_settings().web_url or None,
               icons=_icons())

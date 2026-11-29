@@ -45,6 +45,11 @@ class Settings(BaseSettings):
         return urls | {u.replace("http://", "https://") for u in urls}
 
     @property
+    def web_url(self) -> str:
+        """The web app's main address (the first in FRONTEND_URL), for links people open."""
+        return next((u.strip().rstrip("/") for u in self.frontend_url.split(",") if u.strip()), "")
+
+    @property
     def public_base(self) -> str:
         if self.public_url:
             return self.public_url.rstrip("/")

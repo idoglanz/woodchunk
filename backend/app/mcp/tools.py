@@ -61,8 +61,7 @@ def changes(destructive: bool = False, **kw):
 
 
 def app_url(path: str) -> str:
-    base = next((u.strip().rstrip("/") for u in get_settings().frontend_url.split(",") if u.strip()), "")
-    return f"{base}{path}"
+    return f"{get_settings().web_url}{path}"
 
 
 async def project_out(p: Project, raw: bool = False) -> dict[str, Any]:

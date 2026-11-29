@@ -16,7 +16,7 @@
   "signIn": "Your assistant opens a Woodchunk sign-in page. Sign in with your Woodchunk account and approve access. To let it read but not change anything, untick “Create and change your projects and workshop stock”.",
   "ideasTitle": "Then ask things like",
   "idea1": "List my Woodchunk projects",
-  "idea2": "Plan a 120 × 60 cm pine desk and show me the cut list",
+  "idea2": "Plan a small pine desk and show me the cut list",
   "idea3": "What do I need to buy for my bookshelf project?",
   "idea4": "Make the shelves in assembly B 2 cm deeper",
   "settingsLink": "You can find this again under Settings.",
@@ -24,5 +24,7 @@
   "tipText": "Connect your AI assistant and ask it to plan builds, edit parts and make shopping lists for you.",
   "tipShow": "Show me how",
   "tipDismiss": "Hide this tip",
-  "panelLink": "Prefer your own assistant? Connect Claude or ChatGPT"
+  "panelLink": "Prefer your own assistant? Connect Claude or ChatGPT",
+  "cursorConfig": "Cursor configuration",
+  "claudeCodeCommand": "Claude Code command"
 }

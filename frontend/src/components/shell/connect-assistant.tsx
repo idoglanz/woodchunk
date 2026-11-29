@@ -45,8 +45,8 @@ export function ConnectAssistant({ inSettings = false }: { inSettings?: boolean 
           options={[{ value: "claude", label: "Claude" }, { value: "chatgpt", label: "ChatGPT" },
             { value: "cursor", label: "Cursor" }, { value: "claudeCode", label: "Claude Code" }]} />
         <p className="text-[14px]">{steps[app]}</p>
-        {app === "cursor" ? <CopyField label="mcp.json" value={cursorJson} block /> : null}
-        {app === "claudeCode" ? <CopyField label="claude mcp add" value={`claude mcp add --transport http woodchunk ${MCP_URL}`} block /> : null}
+        {app === "cursor" ? <CopyField label={t("cursorConfig")} value={cursorJson} block /> : null}
+        {app === "claudeCode" ? <CopyField label={t("claudeCodeCommand")} value={`claude mcp add --transport http woodchunk ${MCP_URL}`} block /> : null}
         <p className="text-[14px] text-ink-2">{t("signIn")}</p>
       </div>
       <div className="flex flex-col gap-2">

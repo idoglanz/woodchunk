@@ -5,10 +5,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastmcp.utilities.lifespan import combine_lifespans
 
 from app import db
 from app.catalog_sync import sync_noyman, sync_steel
 from app.config import get_settings
+from app.mcp import mcp_app
 from app.routers import admin, ai, catalog, inventory, me, projects
 from app.seed import seed_if_empty
 from app.services import activity
@@ -31,7 +33,7 @@ app = FastAPI(
     title="Woodchunk API",
     description="Projects, catalog, cut optimization and AI assistance for woodworking builds.",
     version="2.0.0",
-    lifespan=lifespan,
+    lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
 )
 
 s = get_settings()
@@ -53,3 +55,21 @@ for r in (me.router, catalog.router, projects.router, inventory.router, ai.route
 @app.get("/health", tags=["meta"])
 async def health():
     return {"ok": True}
+
+
+class McpPaths:
+    """The MCP server for AI assistants answers /mcp and its OAuth discovery document; every other path
+    stays with the API (its JSON 404s and trailing-slash redirects included)."""
+
+    def __init__(self, app, mcp):
+        self.app, self.mcp = app, mcp
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if path == "/mcp" or path.startswith(("/mcp/", "/.well-known/oauth-protected-resource")):
+            await self.mcp(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(McpPaths, mcp=mcp_app)

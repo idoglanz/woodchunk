@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Card, Ltr, PageTitle, Skeleton } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import { API_URL, type Prefs } from "@/lib/api/client";
+
+// The MCP server has its own address in production; locally it is the API's /mcp.
+const MCP_URL = (process.env.NEXT_PUBLIC_MCP_URL || `${API_URL}/mcp`).replace(/\/$/, "");
 import { useMe, useSetLang, useUpdateMe } from "@/lib/queries";
 import { applyTheme, type Theme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
@@ -64,7 +67,7 @@ const LANGS = [{ value: "en" as const, label: "English" }, { value: "he" as cons
 function AssistantCard() {
   const t = useTranslations("settings");
   const [copied, setCopied] = useState(false);
-  const url = `${API_URL}/mcp`;
+  const url = MCP_URL;
   const copy = () => navigator.clipboard.writeText(url)
     .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
     .catch(() => toast.error(t("copyFailed")));

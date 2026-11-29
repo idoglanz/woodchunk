@@ -1,6 +1,6 @@
 # Woodchunk MCP server
 
-AI assistants (Claude, ChatGPT, Cursor, Claude Code…) can work in a person's Woodchunk projects through the MCP server the API serves at **`<API>/mcp`** (production: `https://backend-production-97656.up.railway.app/mcp`). People find the address under Settings → Connect an AI assistant.
+AI assistants (Claude, ChatGPT, Cursor, Claude Code…) can work in a person's Woodchunk projects through the MCP server the API serves at **`<API>/mcp`** (production: `https://mcp.woodchunk.zizitripo.com/mcp`, a custom domain on the backend service; DNS at GoDaddy). People find the address under Settings → Connect an AI assistant.
 
 ## How it fits together
 - `backend/app/mcp/`: FastMCP 4, mounted into the FastAPI app (`main.py`), stateless streamable HTTP with JSON responses.
@@ -34,13 +34,14 @@ Descope is the OAuth authorization server: it registers MCP clients (DCR / CIMD)
 - **The caller** is the user whose Descope id is the token's `sub` (our `users._id` is the Descope user id). If the token carries an email, it's matched or created like a web sign-in.
 - **Tokens** are verified against the project's JWKS. When `DESCOPE_MCP_CONFIG_URL` is set, the audience must be this server's URL (`PUBLIC_URL/mcp`), so tokens minted for another MCP server in the project are refused. Otherwise it must be the project id.
 - **Settings:**
-  - `PUBLIC_URL`: defaults to `https://$RAILWAY_PUBLIC_DOMAIN` on Railway
+  - `PUBLIC_URL`: `https://mcp.woodchunk.zizitripo.com` in production; defaults to `https://$RAILWAY_PUBLIC_DOMAIN` on Railway
+  - frontend `NEXT_PUBLIC_MCP_URL`: the address Settings shows (defaults to the API's `/mcp`)
   - `DESCOPE_MCP_CONFIG_URL`: the MCP server's issuer + `/.well-known/openid-configuration`; defaults to the project-level one
 - **Production** refuses to start without an https public address.
 
 ### Descope console setup
 1. Agentic Identity Hub → MCP Servers → create **Woodchunk** with:
-   - MCP Server URL `https://backend-production-97656.up.railway.app/mcp`. It must match `PUBLIC_URL/mcp` exactly; it becomes the token audience.
+   - MCP Server URL `https://mcp.woodchunk.zizitripo.com/mcp`. It must match `PUBLIC_URL/mcp` exactly; it becomes the token audience.
    - Scopes: `woodchunk:read` (users can't decline it) and `woodchunk:write` (users can decline it, which leaves the assistant read-only).
    - MCP Client Registration: DCR on, CIMD on.
    - Login/consent: the project's sign-in flow.

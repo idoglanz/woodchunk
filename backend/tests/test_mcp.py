@@ -199,4 +199,4 @@ async def test_descope_mode_points_clients_at_descope():
         meta = (await h.get("/.well-known/oauth-protected-resource/mcp")).json()
     assert meta["resource"] == "https://api.example.com/mcp"
     assert meta["authorization_servers"] == ["https://api.descope.com/v1/apps/agentic/P2test/MS2abc"]
-    assert meta["scopes_supported"] == ["woodchunk:read", "woodchunk:write"]
+    assert meta["scopes_supported"] == ["woodchunk:read", "woodchunk:write", "offline_access"]

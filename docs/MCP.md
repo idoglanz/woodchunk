@@ -39,7 +39,13 @@ Descope is the OAuth authorization server: it registers MCP clients (DCR / CIMD)
   - `DESCOPE_MCP_CONFIG_URL`: the MCP server's issuer + `/.well-known/openid-configuration`; defaults to the project-level one
 - **Production** refuses to start without an https public address.
 
-### Descope console setup
+### Descope setup
+The MCP server exists in the woodchunk Descope project as resource `RS3MmN4H3z9X0meOSPm6Nf73f5lgA` (created through the management API; issuer `https://api.descope.com/v1/apps/agentic/P32ODo4KwFKpYvE1MGCoVoSHqTBF/RS3MmN4H3z9X0meOSPm6Nf73f5lgA`).
+- The scopes are **connection scopes with no values**. Clients that register themselves (DCR/CIMD) can only be granted those, plus openid, offline_access and profile/email. Declared as permission scopes, sign-in fails with `invalid_scope`.
+- Login page: `https://api.descope.com/login/<project>?flow=woodchunk-sign-up-or-in`.
+- "Always include all user authorization info" is on, so tokens carry the user's email.
+
+To recreate it in the console instead:
 1. Agentic Identity Hub → MCP Servers → create **Woodchunk** with:
    - MCP Server URL `https://mcp.woodchunk.zizitripo.com/mcp`. It must match `PUBLIC_URL/mcp` exactly; it becomes the token audience.
    - Scopes: `woodchunk:read` (users can't decline it) and `woodchunk:write` (users can decline it, which leaves the assistant read-only).

@@ -56,7 +56,8 @@ def build_auth(s: Settings | None = None) -> AuthProvider:
         issuer=s.mcp_config_url.removesuffix("/.well-known/openid-configuration"),
         audience=audience, algorithm="RS256",
     )
-    return DescopeProvider(config_url=s.mcp_config_url, base_url=s.public_base, scopes_supported=SCOPES,
+    # offline_access lets clients refresh their token instead of signing in again.
+    return DescopeProvider(config_url=s.mcp_config_url, base_url=s.public_base, scopes_supported=[*SCOPES, "offline_access"],
                            resource_name="Woodchunk", token_verifier=verifier)
 
 
